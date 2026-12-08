@@ -80,7 +80,7 @@ class PermissionSeeder extends Seeder
             ['module' => 'Attendance', 'name' => 'Approve Presensi Darurat', 'code' => 'emergency-attendance.approve'],
 
             // Schedul
-             [
+            [
                 'module' => 'Schedule',
                 'name' => 'Kelola Jadwal',
                 'code' => 'schedule.manage',
@@ -109,6 +109,46 @@ class PermissionSeeder extends Seeder
                 'name' => 'Terbitkan Surat SP',
                 'code' => 'sp-letters.issue',
                 'description' => 'Memutuskan dan menerbitkan Surat Peringatan resmi',
+            ],
+
+            // Daily Report (Laporan Pegawai)
+            [
+                'module' => 'DailyReport',
+                'name' => 'Lihat Laporan Pegawai',
+                'code' => 'daily-reports.view',
+                'description' => 'Melihat laporan harian pegawai, filter, detail, dan export PDF',
+            ],
+
+            // Overtime
+            [
+                'module' => 'Overtime',
+                'name' => 'Lihat Manajemen Lembur',
+                'code' => 'overtime.view',
+                'description' => 'Melihat daftar dan detail pengajuan lembur',
+            ],
+            [
+                'module' => 'Overtime',
+                'name' => 'Proses Pengajuan Lembur',
+                'code' => 'overtime.approve',
+                'description' => 'Menyetujui atau menolak pengajuan lembur',
+            ],
+            [
+                'module' => 'Salary',
+                'name' => 'Lihat Manajemen Gaji',
+                'code' => 'salary.view',
+                'description' => 'Melihat konfigurasi dan rincian slip gaji pegawai',
+            ],
+            [
+                'module' => 'Salary',
+                'name' => 'Kelola Komponen Gaji',
+                'code' => 'salary.manage',
+                'description' => 'Mengelola histori gaji, tunjangan, pemotongan, dan koreksi slip',
+            ],
+            [
+                'module' => 'Salary',
+                'name' => 'Terbitkan Slip Gaji',
+                'code' => 'salary.publish',
+                'description' => 'Menerbitkan slip gaji agar dapat dilihat pegawai',
             ],
         ];
 

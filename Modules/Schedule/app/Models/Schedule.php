@@ -2,9 +2,10 @@
 
 namespace Modules\Schedule\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 // use Modules\Schedule\Database\Factories\ScheduleFactory;
+use Modules\DailyReport\Models\DailyReport;
 use Modules\Master\Models\Employee;
 use Modules\Master\Models\Shift;
 
@@ -32,6 +33,11 @@ class Schedule extends Model
     public function shift()
     {
         return $this->belongsTo(Shift::class);
+    }
+
+    public function dailyReport()
+    {
+        return $this->hasOne(DailyReport::class);
     }
 
     public function creator()
