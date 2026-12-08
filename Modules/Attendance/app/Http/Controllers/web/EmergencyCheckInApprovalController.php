@@ -4,10 +4,13 @@ namespace Modules\Attendance\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
-use RuntimeException;
-use Modules\Attendance\Contracts\Services\CheckInServiceInterface;
 use Modules\Attendance\Contracts\Services\AttendanceServiceInterface;
+use Modules\Attendance\Contracts\Services\CheckInServiceInterface;
 use Modules\Attendance\Exceptions\AttendanceException;
+use Modules\Attendance\Models\CheckIn;
+use Modules\Master\Models\Department;
+use Modules\Security\Models\User;
+use RuntimeException;
 
 class EmergencyCheckInApprovalController extends Controller
 {
@@ -20,9 +23,7 @@ class EmergencyCheckInApprovalController extends Controller
     {
         $actor = $request->user();
 
-        $isGlobalRole = $actor->roles()
-            ->whereIn('code', ['super-admin', 'admin', 'hrd', 'direktur'])
-            ->exists();
+        $isGlobalRole = $this->isGlobalRole($actor);
 
         $showFilter = true;
         $departmentsForFilter = collect();
@@ -30,22 +31,25 @@ class EmergencyCheckInApprovalController extends Controller
 
         if ($isGlobalRole) {
             $departmentId = $request->integer('department_id');
-            $departmentsForFilter = \Modules\Master\Models\Department::orderBy('name')->get();
+            $departmentsForFilter = Department::orderBy('name')->get();
         } else {
             $ownDepartment = $actor->employee?->currentDepartment();
 
-            if (!$ownDepartment) {
+            if (! $ownDepartment) {
                 abort(403, 'Akun Anda tidak terhubung ke departemen manapun.');
             }
 
-            $hasChildren = \Modules\Master\Models\Department::where('parent_id', $ownDepartment->id)->exists();
+            $hasChildren = Department::where('parent_id', $ownDepartment->id)->exists();
 
             if ($hasChildren) {
-                $departmentsForFilter = \Modules\Master\Models\Department::where('id', $ownDepartment->id)
+                $departmentsForFilter = Department::where('id', $ownDepartment->id)
                     ->orWhere('parent_id', $ownDepartment->id)
                     ->orderBy('name')
                     ->get();
-                $departmentId = $request->integer('department_id') ?: $ownDepartment->id;
+                $requestedDepartmentId = $request->integer('department_id');
+                $departmentId = $departmentsForFilter->contains('id', $requestedDepartmentId)
+                    ? $requestedDepartmentId
+                    : $ownDepartment->id;
             } else {
                 $showFilter = false;
                 $departmentId = $ownDepartment->id;
@@ -54,7 +58,7 @@ class EmergencyCheckInApprovalController extends Controller
         }
 
         $tab = $request->input('tab', 'pending');
-        if (!in_array($tab, ['pending', 'rejected', 'approved'])) {
+        if (! in_array($tab, ['pending', 'rejected', 'approved'])) {
             $tab = 'pending';
         }
 
@@ -80,6 +84,7 @@ class EmergencyCheckInApprovalController extends Controller
             'note' => ['nullable', 'string', 'max:500'],
         ]);
 
+        $this->findReviewableEmergency($request, $id);
         $employee = $request->user()->employee;
 
         if (! $employee) {
@@ -97,7 +102,7 @@ class EmergencyCheckInApprovalController extends Controller
             if ($request->decision === 'approve') {
                 $this->attendanceService->checkIn($checkIn->employee_id, $checkIn->id);
             }
-        } catch (RuntimeException | AttendanceException $e) {
+        } catch (RuntimeException|AttendanceException $e) {
             return back()->with('error', $e->getMessage());
         }
 
@@ -120,18 +125,18 @@ class EmergencyCheckInApprovalController extends Controller
 
         if ($isGlobalRole) {
             $departmentId = $request->integer('department_id');
-            $departmentsForFilter = \Modules\Master\Models\Department::orderBy('name')->get();
+            $departmentsForFilter = Department::orderBy('name')->get();
         } else {
             $ownDepartment = $actor->employee?->currentDepartment();
 
-            if (!$ownDepartment) {
+            if (! $ownDepartment) {
                 abort(403, 'Akun Anda tidak terhubung ke departemen manapun.');
             }
 
-            $hasChildren = \Modules\Master\Models\Department::where('parent_id', $ownDepartment->id)->exists();
+            $hasChildren = Department::where('parent_id', $ownDepartment->id)->exists();
 
             if ($hasChildren) {
-                $departmentsForFilter = \Modules\Master\Models\Department::where('id', $ownDepartment->id)
+                $departmentsForFilter = Department::where('id', $ownDepartment->id)
                     ->orWhere('parent_id', $ownDepartment->id)
                     ->orderBy('name')
                     ->get();
@@ -155,7 +160,14 @@ class EmergencyCheckInApprovalController extends Controller
         ));
     }
 
-    public function show(int $id)
+    public function show(Request $request, int $id)
+    {
+        $checkIn = $this->findReviewableEmergency($request, $id);
+
+        return view('attendance::emergency.show', compact('checkIn'));
+    }
+
+    protected function findReviewableEmergency(Request $request, int $id): CheckIn
     {
         $checkIn = $this->checkInService->findById($id);
 
@@ -163,8 +175,39 @@ class EmergencyCheckInApprovalController extends Controller
             abort(404);
         }
 
-        $checkIn->load(['employee' => fn($q) => $q->withTrashed()]);
+        $checkIn->load(['employee' => fn ($query) => $query->withTrashed()]);
+        $this->authorizeDepartmentScope($request, $checkIn);
 
-        return view('attendance::emergency.show', compact('checkIn'));
+        return $checkIn;
+    }
+
+    protected function authorizeDepartmentScope(Request $request, CheckIn $checkIn): void
+    {
+        if ($this->isGlobalRole($request->user())) {
+            return;
+        }
+
+        $ownDepartment = $request->user()->employee?->currentDepartment();
+
+        if (! $ownDepartment) {
+            abort(403, 'Akun Anda tidak terhubung ke departemen manapun.');
+        }
+
+        $targetDepartmentId = $checkIn->employee?->currentDepartment()?->id;
+        $allowedDepartmentIds = Department::query()
+            ->where('id', $ownDepartment->id)
+            ->orWhere('parent_id', $ownDepartment->id)
+            ->pluck('id');
+
+        if (! $targetDepartmentId || ! $allowedDepartmentIds->contains($targetDepartmentId)) {
+            abort(404);
+        }
+    }
+
+    protected function isGlobalRole(User $user): bool
+    {
+        return $user->roles()
+            ->whereIn('code', ['super-admin', 'admin', 'hrd', 'direktur'])
+            ->exists();
     }
 }

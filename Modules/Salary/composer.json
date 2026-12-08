@@ -1,0 +1,27 @@
+{
+    "name": "nwidart/salary",
+    "description": "Employee salary management module",
+    "authors": [
+        {
+            "name": "HRIS"
+        }
+    ],
+    "extra": {
+        "laravel": {
+            "providers": [],
+            "aliases": {}
+        }
+    },
+    "autoload": {
+        "psr-4": {
+            "Modules\\Salary\\": "app/",
+            "Modules\\Salary\\Database\\Factories\\": "database/factories/",
+            "Modules\\Salary\\Database\\Seeders\\": "database/seeders/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Modules\\Salary\\Tests\\": "tests/"
+        }
+    }
+}

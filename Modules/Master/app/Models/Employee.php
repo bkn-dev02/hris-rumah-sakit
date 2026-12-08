@@ -11,6 +11,8 @@ use Modules\Attendance\Models\Attendance;
 use Modules\Attendance\Models\AttendanceLocation;
 use Modules\Security\Models\User;
 use Modules\Master\Models\EmploymentStatus;
+use Modules\Salary\Models\SalaryAllowanceChange;
+use Modules\Salary\Models\SalaryHistory;
 
 class Employee extends Model
 {
@@ -187,6 +189,16 @@ class Employee extends Model
     public function attendances(): HasMany
     {
         return $this->hasMany(Attendance::class);
+    }
+
+    public function salaryHistories(): HasMany
+    {
+        return $this->hasMany(SalaryHistory::class);
+    }
+
+    public function salaryAllowanceChanges(): HasMany
+    {
+        return $this->hasMany(SalaryAllowanceChange::class);
     }
 
     public function directSupervisor(): ?Employee

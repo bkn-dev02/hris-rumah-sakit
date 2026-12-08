@@ -76,10 +76,10 @@
                         <span class="w-1.5 h-1.5 rounded-full {{ $meta['dot'] }}"></span>
                         {{ $meta['label'] }}
                     </span>
+                    @endif
                     <a href="{{ route('attendance.emergency.show', $checkIn->id) }}" class="text-xs text-[#2a684f] hover:underline">
                         Lihat Detail
                     </a>
-                    @endif
                 </div>
 
                 @if ($tab === 'pending' && auth()->user()->hasPermission('emergency-attendance.approve'))

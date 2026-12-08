@@ -10,5 +10,8 @@
     "Performance": true,
     "Training": true,
     "Asset": true,
-    "Schedule": true
+    "Schedule": true,
+    "DailyReport": true,
+    "Overtime": true,
+    "Salary": true
 }

@@ -1,0 +1,11 @@
+{
+    "name": "Salary",
+    "alias": "salary",
+    "description": "Manajemen gaji pegawai",
+    "keywords": [],
+    "priority": 0,
+    "providers": [
+        "Modules\\Salary\\Providers\\SalaryServiceProvider"
+    ],
+    "files": []
+}

@@ -1,0 +1,11 @@
+{
+    "name": "Overtime",
+    "alias": "overtime",
+    "description": "Manajemen pengajuan lembur pegawai",
+    "keywords": [],
+    "priority": 0,
+    "providers": [
+        "Modules\\Overtime\\Providers\\OvertimeServiceProvider"
+    ],
+    "files": []
+}

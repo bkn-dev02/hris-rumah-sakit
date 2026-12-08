@@ -79,6 +79,10 @@
             ->all()
             : [];
             $isActive = request()->routeIs(...$menu['active'], ...$childPatterns);
+            $showOvertimeBadge = $menu['route'] === 'overtime.index'
+            && app(\Modules\Overtime\Contracts\Services\OvertimeServiceInterface::class)->hasUnseenSubmissions();
+            $showDailyReportBadge = $menu['route'] === 'dailyreport.admin.index'
+            && app(\Modules\DailyReport\Contracts\Services\DailyReportServiceInterface::class)->hasUnseenSubmissions();
             @endphp
 
             <li>
@@ -139,6 +143,12 @@
                 <a href="{{ Route::has($menu['route']) ? route($menu['route']) : '#' }}" class="group flex items-center gap-3 rounded-lg border-l-4 px-3 py-2.5 text-sm font-medium transition-all duration-200 {{ $isActive ? 'border-[#dfeee1] bg-[#edf5ee] text-[#1f4d3d] shadow-sm' : 'border-transparent text-[#edf5ee] hover:border-[#dfeee1] hover:bg-[#2a684f]/80 hover:text-white' }}">
                     <i class="{{ $menu['icon'] }} w-5 text-center {{ $isActive ? 'text-[#1f4d3d]' : 'text-[#dfeee1] group-hover:text-white' }}"> </i>
                     <span>{{ $menu['label'] }}</span>
+                    @if ($showOvertimeBadge)
+                    <span class="h-2 w-2 rounded-full bg-rose-500" aria-label="Pengajuan lembur baru" title="Pengajuan lembur baru"></span>
+                    @endif
+                    @if ($showDailyReportBadge)
+                    <span class="h-2 w-2 rounded-full bg-rose-500" aria-label="Laporan pegawai baru" title="Laporan pegawai baru"></span>
+                    @endif
                 </a>
 
                 @endif
