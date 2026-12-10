@@ -21,6 +21,8 @@ class SpCandidate extends Model
         'date',
         'shift_id',
         'department_id',
+        'source',
+        'violation_description',
         'status',
         'detected_at',
         'late_checkin_at',

@@ -93,10 +93,11 @@ class DashboardLeaveController extends Controller
 
         $topEmployees = LeaveRequest::query()
             ->join('employees', 'employees.id', '=', 'leave_requests.employee_id')
-            ->selectRaw('employees.id, employees.name, employees.photo, count(*) as total')
+            ->join('users', 'users.id', '=', 'employees.user_id')
+            ->selectRaw('employees.id, users.name, employees.photo, count(*) as total')
             ->when($scopedEmployeeIds !== null, fn($query) => $query->whereIn('leave_requests.employee_id', $scopedEmployeeIds))
             ->whereYear('leave_requests.created_at', now()->year)
-            ->groupBy('employees.id', 'employees.name', 'employees.photo')
+            ->groupBy('employees.id', 'users.name', 'employees.photo')
             ->orderByDesc('total')
             ->limit(5)
             ->get();

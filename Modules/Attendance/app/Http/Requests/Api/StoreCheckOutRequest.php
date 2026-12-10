@@ -18,6 +18,7 @@ class StoreCheckOutRequest extends FormRequest
             'longitude'   => ['required', 'numeric', 'between:-180,180'],
             'photo'       => ['required', 'image', 'max:10240'],
             'location_id' => ['required', 'integer', 'exists:attendance_locations,id'],
+            'attendance_id' => ['nullable', 'integer', 'exists:attendances,id'],
             'note'        => ['nullable', 'string'],
         ];
     }

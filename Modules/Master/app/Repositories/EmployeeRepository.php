@@ -18,7 +18,10 @@ class EmployeeRepository implements EmployeeRepositoryInterface
 
     public function all(): Collection
     {
-        return $this->model->with('employmentStatus')->orderBy('name')->get();
+        return $this->model
+            ->with(['employmentStatus', 'user'])
+            ->orderByName()
+            ->get();
     }
 
     public function getActiveInactiveCounts(): array
@@ -45,7 +48,7 @@ class EmployeeRepository implements EmployeeRepositoryInterface
                     ->active()
                     ->whereIn('department_id', $departmentIds)
             ))
-            ->orderBy('name')
+            ->orderByName()
             ->paginate($perPage);
     }
 

@@ -34,7 +34,7 @@
             </div>
             <div>
                 <div class="text-xs text-slate-400">Shift</div>
-                <div class="text-slate-700">{{ $candidate->shift->name }}</div>
+                <div class="text-slate-700">{{ $candidate->shift?->name ?? '-' }}</div>
             </div>
             <div>
                 <div class="text-xs text-slate-400">Terdeteksi</div>
@@ -47,6 +47,13 @@
             </div>
             @endif
         </div>
+
+        @if ($candidate->source === 'manual' && $candidate->violation_description)
+        <div class="mt-4 border-t border-slate-100 pt-4">
+            <div class="text-xs text-slate-400">Keterangan Pelanggaran</div>
+            <div class="mt-1 whitespace-pre-line text-sm text-slate-700">{{ $candidate->violation_description }}</div>
+        </div>
+        @endif
     </div>
 
     {{-- Aksi: Decide (kalau pending_decision) --}}

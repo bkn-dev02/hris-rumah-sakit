@@ -11,6 +11,21 @@
     </div>
 
     <div class="bg-white rounded-b-2xl shadow-md">
+        @if (session('success'))
+        <div class="mx-4 mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+            {{ session('success') }}
+        </div>
+        @endif
+
+        @if (auth()->user()->hasPermission('sp-letters.issue'))
+        <div class="flex justify-end px-4 pt-4">
+            <a href="{{ route('schedule.sp-candidates.manual.create') }}"
+                class="inline-flex items-center gap-2 rounded-lg bg-[#2a684f] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#173f34]">
+                <i class="fas fa-file-circle-plus"></i> Terbitkan SP Manual
+            </a>
+        </div>
+        @endif
+
         {{-- Tabs --}}
         <div class="flex gap-1 border-b border-slate-100 px-4">
             <a href="{{ route('schedule.sp-candidates.index', ['tab' => 'action']) }}"
@@ -144,7 +159,13 @@
                                 @if ($tab === 'issued' && $candidate->spLetter)
                                 · SP ke-{{ $candidate->spLetter->sp_number }}
                                 @endif
+                                @if ($candidate->source === 'manual')
+                                · SP Manual
+                                @endif
                             </div>
+                            @if ($candidate->source === 'manual' && $candidate->violation_description)
+                            <div class="mt-1 line-clamp-1 text-xs text-slate-500">{{ $candidate->violation_description }}</div>
+                            @endif
                         </div>
                     </div>
                     <i class="fas fa-chevron-right text-slate-300 text-xs"></i>

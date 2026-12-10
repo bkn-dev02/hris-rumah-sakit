@@ -44,6 +44,10 @@ Route::middleware(['auth', 'verified'])
 
                 Route::put('/{slug}', 'update')->name('update');
 
+                Route::post('/{slug}/revoke-session', 'revokeSession')
+                    ->name('revokeSession')
+                    ->middleware('permission:users.update');
+
                 Route::delete('/{slug}', 'destroy')->name('destroy');
 
                 Route::patch('/{slug}/restore', 'restore')->name('restore');

@@ -13,7 +13,6 @@ use Modules\Attendance\Contracts\Repositories\AttendanceRepositoryInterface;
 use Modules\Attendance\Contracts\Repositories\AttendanceStatusRepositoryInterface;
 use Modules\Attendance\Contracts\Services\AttendanceServiceInterface;
 use Modules\Attendance\Models\Attendance;
-use Modules\Master\Contracts\Services\EmployeeShiftScheduleServiceInterface;
 use Modules\Master\Contracts\Services\EmployeeServiceInterface;
 use Modules\Attendance\Exceptions\AttendanceException;
 use Illuminate\Support\Facades\Cache;
@@ -21,6 +20,7 @@ use Illuminate\Support\Carbon;
 use Modules\Schedule\Contracts\Services\SpCandidateServiceInterface;
 use Illuminate\Support\Facades\Log;
 use Modules\Schedule\Contracts\Services\ScheduleServiceInterface;
+use Modules\Schedule\Models\Schedule;
 use Modules\Attendance\Models\CheckIn;
 use Modules\Master\Models\Shift;
 
@@ -36,35 +36,50 @@ class AttendanceService implements AttendanceServiceInterface
         protected AttendanceStatusRepositoryInterface $statusRepository,
         protected AttendanceExceptionRequestRepositoryInterface $exceptionRepository,
         protected AttendanceCorrectionRepositoryInterface $correctionRepository,
-        protected EmployeeShiftScheduleServiceInterface $shiftScheduleService,
         protected EmployeeServiceInterface $employeeService,
     ) {}
+
+    public function assertCanCheckIn(int $employeeId, ?int $checkInId = null): void
+    {
+        if ($this->findCheckoutableAttendance($employeeId, null, true)) {
+            throw new AttendanceException(
+                'Anda masih memiliki presensi shift sebelumnya yang belum checkout.'
+            );
+        }
+
+        $workDate = Carbon::today();
+
+        if ($this->attendanceRepository->findByEmployeeAndDate($employeeId, $workDate->toDateString())) {
+            throw new AttendanceException('Data absensi untuk hari ini sudah ada.');
+        }
+
+        $hasEmergencyToday = CheckIn::where('employee_id', $employeeId)
+            ->when($checkInId, fn($query, $id) => $query->where('id', '!=', $id))
+            ->whereDate('checked_at', $workDate)
+            ->where('type', 'emergency')
+            ->whereIn('emergency_status', ['pending', 'approved'])
+            ->exists();
+
+        if ($hasEmergencyToday) {
+            throw new AttendanceException('Anda memiliki presensi darurat yang masih diproses/disetujui hari ini.');
+        }
+
+        $resolved = app(ScheduleServiceInterface::class)
+            ->resolveEffectiveShift($employeeId, $workDate);
+
+        if (!$resolved['shift_id']) {
+            throw new AttendanceException('Anda belum memiliki jadwal shift aktif. Hubungi admin.');
+        }
+    }
 
     public function checkIn(int $employeeId, int $checkInId): Attendance
     {
         return DB::transaction(function () use ($employeeId, $checkInId) {
-
+            $this->assertCanCheckIn($employeeId, $checkInId);
             $workDate = Carbon::today();
-
-            if ($this->attendanceRepository->findByEmployeeAndDate($employeeId, $workDate->toDateString())) {
-                throw new AttendanceException('Data absensi untuk hari ini sudah ada.');
-            }
-
-            $hasEmergencyToday = CheckIn::where('employee_id', $employeeId)
-                ->where('id', '!=', $checkInId)
-                ->whereDate('checked_at', $workDate)
-                ->where('type', 'emergency')
-                ->whereIn('emergency_status', ['pending', 'approved'])
-                ->exists();
-
-            if ($hasEmergencyToday) {
-                throw new AttendanceException('Anda memiliki presensi darurat yang masih diproses/disetujui hari ini.');
-            }
 
             $resolved = app(ScheduleServiceInterface::class)
                 ->resolveEffectiveShift($employeeId, $workDate);
-
-            $schedule = $this->shiftScheduleService->current($employeeId);
 
             if (!$resolved['shift_id']) {
                 throw new AttendanceException('Anda belum memiliki jadwal shift aktif. Hubungi admin.');
@@ -85,7 +100,7 @@ class AttendanceService implements AttendanceServiceInterface
             $attendance = $this->attendanceRepository->create([
                 'employee_id' => $employeeId,
                 'work_date' => $workDate,
-                'shift_id' => $schedule->shift_id,
+                'shift_id' => $resolved['shift_id'],
                 'check_in_id' => $checkInId,
                 'source' => 'mobile',
             ]);
@@ -93,7 +108,7 @@ class AttendanceService implements AttendanceServiceInterface
             Cache::forget("attendance:summary:{$workDate->toDateString()}");
             Cache::forget("attendance:recent:{$workDate->toDateString()}:10");
 
-            $this->notifyScheduleModuleOfLateCheckin($employeeId, $workDate, $schedule->shift_id);
+            $this->notifyScheduleModuleOfLateCheckin($employeeId, $workDate, $resolved['shift_id']);
 
             return $attendance;
         });
@@ -111,14 +126,16 @@ class AttendanceService implements AttendanceServiceInterface
         }
     }
 
-    public function checkOut(int $employeeId, int $checkOutId): Attendance
+    public function checkOut(int $employeeId, int $checkOutId, ?int $attendanceId = null): Attendance
     {
-        return DB::transaction(function () use ($employeeId, $checkOutId) {
+        return DB::transaction(function () use ($employeeId, $checkOutId, $attendanceId) {
 
-            $attendance = $this->attendanceRepository->findOpenForEmployee($employeeId);
+            $attendance = $this->findCheckoutableAttendance($employeeId, $attendanceId, true, false);
 
             if (!$attendance) {
-                throw new AttendanceException('Anda belum melakukan check-in hari ini.');
+                throw new AttendanceException(
+                    'Tidak ada presensi terbuka yang masih dapat checkout. Batas checkout mungkin sudah lewat.'
+                );
             }
 
             $this->attendanceRepository->update($attendance, [
@@ -137,10 +154,70 @@ class AttendanceService implements AttendanceServiceInterface
         });
     }
 
+    public function assertCanCheckOut(int $employeeId, ?int $attendanceId = null): void
+    {
+        $attendance = $this->findCheckoutableAttendance($employeeId, $attendanceId, true);
+
+        if (!$attendance) {
+            throw new AttendanceException(
+                'Tidak ada presensi terbuka yang masih dapat checkout. Batas checkout mungkin sudah lewat.'
+            );
+        }
+
+        $hasDailyReport = Schedule::query()
+            ->where('employee_id', $attendance->employee_id)
+            ->whereDate('date', $attendance->work_date->toDateString())
+            ->where('type', 'kerja')
+            ->where('shift_id', $attendance->shift_id)
+            ->whereHas('dailyReport')
+            ->exists();
+
+        if (!$hasDailyReport) {
+            throw new AttendanceException('Laporan harian untuk jadwal kerja ini wajib diisi sebelum check-out.');
+        }
+    }
+
     public function todayFor(int $employeeId): ?Attendance
     {
-        return $this->attendanceRepository->findOpenForEmployee($employeeId)
+        return $this->findCheckoutableAttendance($employeeId)
             ?? $this->attendanceRepository->findByEmployeeAndDate($employeeId, Carbon::today()->toDateString());
+    }
+
+    protected function findCheckoutableAttendance(
+        int $employeeId,
+        ?int $attendanceId = null,
+        bool $lockForUpdate = false,
+        bool $markExpired = true
+    ): ?Attendance {
+        $attendance = $this->attendanceRepository->findOpenForEmployee(
+            $employeeId,
+            $attendanceId,
+            $lockForUpdate
+        );
+
+        if (!$attendance || now()->lessThanOrEqualTo($this->checkoutDeadline($attendance))) {
+            return $attendance;
+        }
+
+        if ($markExpired) {
+            $this->markForgottenCheckout($attendance);
+        }
+
+        return null;
+    }
+
+    protected function checkoutDeadline(Attendance $attendance): Carbon
+    {
+        if (!$attendance->shift) {
+            throw new AttendanceException('Shift pada data presensi tidak ditemukan.');
+        }
+
+        [, $shiftEnd] = $this->shiftWindow(
+            $attendance->shift,
+            $attendance->work_date->toDateString()
+        );
+
+        return $shiftEnd->endOfDay();
     }
 
     public function recentTodayForDisplay(int $limit = 50): array
@@ -266,34 +343,72 @@ class AttendanceService implements AttendanceServiceInterface
     public function flagForgottenCheckouts(string $beforeDate): int
     {
         $attendances = $this->attendanceRepository->incomplete($beforeDate);
-
-        $forgottenStatus = $this->statusRepository->findByCode('LUPA_CHECKOUT');
+        $flagged = 0;
 
         foreach ($attendances as $attendance) {
-
-            $approvedException = $this->exceptionRepository->findApprovedForDate(
-                $attendance->employee_id,
-                $attendance->work_date->toDateString()
-            );
-
-            if ($approvedException) {
-                $this->attendanceRepository->update($attendance, [
-                    'attendance_status_id'  => $approvedException->attendance_status_id,
-                    'determination_type'    => 'manual',
-                ]);
-
+            if (now()->lessThanOrEqualTo($this->checkoutDeadline($attendance))) {
                 continue;
             }
 
-            if ($forgottenStatus) {
-                $this->attendanceRepository->update($attendance, [
-                    'attendance_status_id'  => $forgottenStatus->id,
-                    'determination_type'    => 'auto',
-                ]);
+            if ($this->markForgottenCheckout($attendance)) {
+                $flagged++;
             }
         }
 
-        return $attendances->count();
+        return $flagged;
+    }
+
+    protected function markForgottenCheckout(Attendance $attendance): bool
+    {
+        $approvedException = $this->exceptionRepository->findApprovedForDate(
+            $attendance->employee_id,
+            $attendance->work_date->toDateString()
+        );
+
+        if ($approvedException) {
+            if (
+                $attendance->attendance_status_id === $approvedException->attendance_status_id
+                && $attendance->determination_type === 'manual'
+            ) {
+                return false;
+            }
+
+            $data = [
+                'attendance_status_id' => $approvedException->attendance_status_id,
+                'determination_type' => 'manual',
+            ];
+        } else {
+            if ($attendance->determination_type === 'manual' && $attendance->attendance_status_id !== null) {
+                return false;
+            }
+
+            $forgottenStatus = $this->statusRepository->findByCode('LUPA_CHECKOUT');
+
+            if (!$forgottenStatus) {
+                throw new AttendanceException(
+                    'Status LUPA_CHECKOUT belum tersedia. Jalankan seeder Attendance.'
+                );
+            }
+
+            if (
+                $attendance->attendance_status_id === $forgottenStatus->id
+                && $attendance->determination_type === 'auto'
+            ) {
+                return false;
+            }
+
+            $data = [
+                'attendance_status_id' => $forgottenStatus->id,
+                'determination_type' => 'auto',
+            ];
+        }
+
+        $this->attendanceRepository->update($attendance, $data);
+        $workDate = $attendance->work_date->toDateString();
+        Cache::forget("attendance:summary:{$workDate}");
+        Cache::forget("attendance:recent:{$workDate}:10");
+
+        return true;
     }
 
     protected function resolveStatusFor(Attendance $attendance): void
@@ -333,13 +448,13 @@ class AttendanceService implements AttendanceServiceInterface
         $workedMinutes = $checkInTime->diffInMinutes($checkOutTime);
         $shiftDurationMinutes = $shiftStart->diffInMinutes($shiftEnd);
 
-        if ($workedMinutes < ($shiftDurationMinutes * 0.5)) {
+        if ($workedMinutes < ($shiftDurationMinutes * 0.5) && !$isEarlyLeave) {
             return;
         }
 
         $code = match (true) {
-            $isLate => 'TERLAMBAT',
             $isEarlyLeave => 'PULANG_CEPAT',
+            $isLate => 'TERLAMBAT',
             default => 'HADIR',
         };
 
@@ -398,10 +513,22 @@ class AttendanceService implements AttendanceServiceInterface
 
     public function todayForDisplay(int $employeeId): ?array
     {
-        $attendance = $this->attendanceRepository->findOpenForEmployee($employeeId)
+        $attendance = $this->findCheckoutableAttendance($employeeId)
             ?? $this->attendanceRepository->findByEmployeeAndDate($employeeId, Carbon::today()->toDateString());
 
-        return $attendance ? $this->toMobileArray($attendance) : null;
+        if (!$attendance) {
+            return null;
+        }
+
+        $canCheckOut = !$attendance->hasCheckedOut()
+            && now()->lessThanOrEqualTo($this->checkoutDeadline($attendance));
+
+        return [
+            ...$this->toMobileArray($attendance),
+            'attendance_id' => $attendance->id,
+            'can_check_out' => $canCheckOut,
+            'available_action' => $canCheckOut ? 'check-out' : null,
+        ];
     }
 
     public function historyForDisplay(int $employeeId, ?string $startDate = null, ?string $endDate = null): array
@@ -443,6 +570,11 @@ class AttendanceService implements AttendanceServiceInterface
     public function getCheckInTimesForEmployeesToday(array $employeeIds): array
     {
         return $this->attendanceRepository->getCheckInTimesForEmployeesToday($employeeIds);
+    }
+
+    public function getAttendanceIdsForEmployeesToday(array $employeeIds): array
+    {
+        return $this->attendanceRepository->getAttendanceIdsForEmployeesToday($employeeIds);
     }
 
     public function getCheckInStatusForEmployeesToday(array $employeeIds): array

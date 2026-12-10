@@ -93,6 +93,9 @@ class SpCandidateController extends Controller
         if (!$candidate) {
             abort(404);
         }
+        if ($candidate->source === 'manual' || $candidate->shift_id === null) {
+            abort(422, 'Konfirmasi manual hanya berlaku untuk kandidat SP absensi.');
+        }
 
         $this->spCandidateService->recordManualConfirmation(
             employeeId: $candidate->employee_id,

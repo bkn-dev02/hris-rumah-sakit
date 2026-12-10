@@ -16,6 +16,9 @@ class StoreUserRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->merge([
+            'name' => trim((string) $this->input('name')),
+            'email' => Str::lower(trim((string) $this->input('email'))),
+            'phone' => trim((string) $this->input('phone')),
             'username' => Str::of($this->username)
                 ->trim()
                 ->lower()
@@ -27,8 +30,6 @@ class StoreUserRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'employee_id' => ['nullable', 'integer'],
-
             'username' => [
                 'required',
                 'string',
@@ -44,6 +45,10 @@ class StoreUserRequest extends FormRequest
                 'max:150',
                 'unique:users,email',
             ],
+
+            'name' => ['required', 'string', 'max:150'],
+            'date_of_birth' => ['required', 'date', 'before:today'],
+            'phone' => ['required', 'string', 'max:20', 'unique:users,phone'],
 
             'password' => [
                 'required',
@@ -64,9 +69,11 @@ class StoreUserRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'employee_id' => 'pegawai',
             'username' => 'username',
             'email' => 'email',
+            'name' => 'nama',
+            'date_of_birth' => 'tanggal lahir',
+            'phone' => 'nomor HP',
             'password' => 'password',
             'is_active' => 'status aktif',
         ];

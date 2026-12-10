@@ -1,7 +1,10 @@
 <?php
 
 use App\Livewire\Forms\LoginForm;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Validation\ValidationException;
+use Modules\Security\Services\SingleDeviceSessionService;
 
 use function Livewire\Volt\form;
 use function Livewire\Volt\layout;
@@ -16,6 +19,16 @@ $login = function () {
     $this->form->authenticate();
 
     Session::regenerate();
+
+    if (! app(SingleDeviceSessionService::class)->claimWeb(Auth::guard('web')->user(), Session::getId())) {
+        Auth::guard('web')->logout();
+        Session::invalidate();
+        Session::regenerateToken();
+
+        throw ValidationException::withMessages([
+            'form.login' => 'Akun sedang digunakan di perangkat lain. Logout dari perangkat tersebut terlebih dahulu.',
+        ]);
+    }
 
     $this->redirectIntended(
         default: route('dashboard.index', absolute: false)

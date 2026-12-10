@@ -19,7 +19,6 @@ class UserSeeder extends Seeder
             ],
             [
                 'slug' => 'usr_' . Str::ulid(),
-                'employee_id' => null,
                 'username' => 'admin',
                 'email' => 'admin@hris.com',
                 'password' => bcrypt('password'),

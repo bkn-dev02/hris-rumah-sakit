@@ -5,6 +5,7 @@ namespace Modules\Attendance\Services;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Validation\ValidationException;
 use Modules\Attendance\Contracts\Repositories\AttendanceStatusRepositoryInterface;
 use Modules\Attendance\Contracts\Services\AttendanceStatusServiceInterface;
 use Modules\Attendance\Models\AttendanceStatus;
@@ -50,6 +51,15 @@ class AttendanceStatusService implements AttendanceStatusServiceInterface
     {
         $status = $this->findById($id);
 
+        if (
+            in_array($status->code, AttendanceStatus::SYSTEM_MANAGED_CODES, true)
+            && (($data['code'] ?? $status->code) !== $status->code || !($data['is_active'] ?? true))
+        ) {
+            throw ValidationException::withMessages([
+                'code' => 'Kode status yang digunakan sistem tidak dapat diubah atau dinonaktifkan.',
+            ]);
+        }
+
         $this->statusRepository->update($status, $data);
 
         return $status->fresh();
@@ -58,6 +68,12 @@ class AttendanceStatusService implements AttendanceStatusServiceInterface
     public function delete(int $id): bool
     {
         $status = $this->findById($id);
+
+        if (in_array($status->code, AttendanceStatus::SYSTEM_MANAGED_CODES, true)) {
+            throw ValidationException::withMessages([
+                'status' => 'Status yang digunakan sistem tidak dapat dihapus.',
+            ]);
+        }
 
         return $this->statusRepository->delete($status);
     }

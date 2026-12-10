@@ -68,8 +68,13 @@ class AttendanceRepository implements AttendanceRepositoryInterface
     public function incomplete(?string $beforeDate = null): Collection
     {
         return $this->model
-            ->with('employee')
+            ->with(['employee', 'shift', 'checkIn', 'status'])
             ->incomplete()
+            ->where(function ($query) {
+                $query->whereNull('attendance_status_id')
+                    ->orWhere('determination_type', 'auto');
+            })
+            ->whereDoesntHave('status', fn($query) => $query->where('code', 'LUPA_CHECKOUT'))
             ->when($beforeDate, fn($query, $value) => $query->whereDate('work_date', '<', $value))
             ->get();
     }
@@ -92,17 +97,25 @@ class AttendanceRepository implements AttendanceRepositoryInterface
         return $attendance->update($data);
     }
 
-    public function findOpenForEmployee(int $employeeId): ?Attendance
+    public function findOpenForEmployee(
+        int $employeeId,
+        ?int $attendanceId = null,
+        bool $lockForUpdate = false
+    ): ?Attendance
     {
-        $minimumWorkDate = now()->subDay()->toDateString();
-
-        return $this->model
-            ->with(['shift', 'checkIn', 'checkOut'])
+        $query = $this->model
+            ->with(['shift', 'checkIn', 'checkOut', 'status'])
             ->where('employee_id', $employeeId)
-            ->whereDate('work_date', '>=', $minimumWorkDate)
             ->whereNull('check_out_id')
-            ->orderByDesc('work_date')
-            ->first();
+            ->whereDoesntHave('status', fn($query) => $query->where('code', 'LUPA_CHECKOUT'))
+            ->when($attendanceId, fn($query, $value) => $query->whereKey($value))
+            ->orderByDesc('work_date');
+
+        if ($lockForUpdate) {
+            $query->lockForUpdate();
+        }
+
+        return $query->first();
     }
 
     public function countCheckedInForDate(string $date): int
@@ -131,6 +144,14 @@ class AttendanceRepository implements AttendanceRepositoryInterface
             ->mapWithKeys(fn($attendance) => [
                 $attendance->employee_id => $attendance->checkIn?->checked_at?->format('H:i'),
             ])
+            ->toArray();
+    }
+
+    public function getAttendanceIdsForEmployeesToday(array $employeeIds): array
+    {
+        return Attendance::whereIn('employee_id', $employeeIds)
+            ->whereDate('work_date', Carbon::today())
+            ->pluck('id', 'employee_id')
             ->toArray();
     }
 

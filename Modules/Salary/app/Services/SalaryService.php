@@ -27,7 +27,7 @@ class SalaryService implements SalaryServiceInterface
         $employeeQuery = Employee::query()
             ->where('is_active', true)
             ->with(['placements.department', 'placements.position'])
-            ->orderBy('name');
+            ->orderByName();
 
         if ($departmentId !== null) {
             $employeeQuery->whereHas('placements', fn ($query) => $query

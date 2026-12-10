@@ -3,14 +3,15 @@
 namespace Modules\Schedule\Services;
 
 use Carbon\Carbon;
+use Modules\Attendance\Models\CheckIn;
 use Modules\Leave\Models\Holiday;
 use Modules\Leave\Models\LeaveRequest;
-use Modules\Attendance\Models\CheckIn;
+use Modules\Master\Models\Employee;
+use Modules\Master\Models\Shift;
 use Modules\Schedule\Contracts\Repositories\ManualConfirmationRepositoryInterface;
 use Modules\Schedule\Contracts\Repositories\SpCandidateRepositoryInterface;
 use Modules\Schedule\Contracts\Services\SpCandidateServiceInterface;
 use Modules\Schedule\Models\SpCandidate;
-use Override;
 
 class SpCandidateService implements SpCandidateServiceInterface
 {
@@ -44,7 +45,7 @@ class SpCandidateService implements SpCandidateServiceInterface
 
         // 3. Ada emergency attendance (pending/approved)?
         $hasEmergency = CheckIn::where('employee_id', $employeeId)
-            ->whereDate('created_at', $date)
+            ->whereDate('checked_at', $date)
             ->where('type', 'emergency')
             ->whereIn('emergency_status', ['pending', 'approved'])
             ->exists();
@@ -57,18 +58,23 @@ class SpCandidateService implements SpCandidateServiceInterface
             return null;
         }
 
-        // 5. Sudah check-in normal?
-        $alreadyCheckedIn = CheckIn::where('employee_id', $employeeId)
-            ->whereDate('created_at', $date)
+        // 5. Sudah check-in normal dalam 30 menit pertama shift?
+        $shift = Shift::findOrFail($shiftId);
+        $shiftStart = Carbon::parse($date->toDateString().' '.$shift->start_time->format('H:i:s'));
+        $gracePeriodEndsAt = $shiftStart->copy()->addMinutes(30);
+
+        $checkedInWithinGracePeriod = CheckIn::where('employee_id', $employeeId)
+            ->where('type', 'normal')
+            ->whereBetween('checked_at', [$shiftStart, $gracePeriodEndsAt])
             ->exists();
-        if ($alreadyCheckedIn) {
+        if ($checkedInWithinGracePeriod) {
             return null;
         }
 
         // Semua kondisi tidak terpenuhi -> buat SP Candidate
-        $employee = \Modules\Master\Models\Employee::find($employeeId);
+        $employee = Employee::find($employeeId);
         $department = $employee->currentDepartment();
-        if (!$department) {
+        if (! $department) {
             return null;
         }
 
@@ -90,7 +96,17 @@ class SpCandidateService implements SpCandidateServiceInterface
     {
         $spCandidate = $this->spCandidateRepository->findByEmployeeDateShift($employeeId, $date, $shiftId);
 
-        if (!$spCandidate || $spCandidate->isResolved()) {
+        if (! $spCandidate) {
+            $shift = Shift::findOrFail($shiftId);
+            $shiftStart = Carbon::parse($date->toDateString().' '.$shift->start_time->format('H:i:s'));
+            if ($checkedInAt->lte($shiftStart->copy()->addMinutes(30))) {
+                return;
+            }
+
+            $spCandidate = $this->runCheck($employeeId, $date, $shiftId);
+        }
+
+        if (! $spCandidate || $spCandidate->isResolved()) {
             return;
         }
 
@@ -110,6 +126,11 @@ class SpCandidateService implements SpCandidateServiceInterface
     public function decide(int $spCandidateId, bool $issueSp, int $decidedByEmployeeId, ?string $note): SpCandidate
     {
         $spCandidate = $this->spCandidateRepository->find($spCandidateId);
+        if (! $spCandidate || $spCandidate->status !== 'pending_decision') {
+            throw new \Illuminate\Database\Eloquent\ModelNotFoundException(
+                'Kandidat SP yang menunggu keputusan tidak ditemukan.'
+            );
+        }
 
         return $this->spCandidateRepository->update($spCandidate, [
             'status' => $issueSp ? 'candidate' : 'cancelled_late_checkin_decision',
@@ -133,7 +154,7 @@ class SpCandidateService implements SpCandidateServiceInterface
 
         if ($spCandidateId) {
             $spCandidate = $this->spCandidateRepository->find($spCandidateId);
-            if ($spCandidate && !$spCandidate->isResolved()) {
+            if ($spCandidate && ! $spCandidate->isResolved()) {
                 $this->spCandidateRepository->update($spCandidate, ['status' => 'cancelled_manual']);
             }
         }

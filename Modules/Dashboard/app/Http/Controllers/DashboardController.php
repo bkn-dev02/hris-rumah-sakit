@@ -115,6 +115,7 @@ class DashboardController extends Controller
         $scope = $this->resolveDepartmentScope($request, $roleCodes);
         $employeeIds = $scope['employee_ids'];
         $today = Carbon::today();
+        $activityLimit = array_intersect($roleCodes, ['admin', 'super-admin']) ? 6 : 10;
 
         $total = count($employeeIds);
         $active = Employee::query()
@@ -160,7 +161,7 @@ class DashboardController extends Controller
                 ? $this->buildDepartmentDistribution($employeeIds)
                 : [],
             'showDepartmentDistribution' => $scope['show_distribution'],
-            'recentActivities'        => $this->buildRecentActivities($employeeIds),
+            'recentActivities'        => $this->buildRecentActivities($employeeIds, $activityLimit),
             'quickAccessMenus'        => $this->buildQuickAccessMenus(),
             'pendingLeaveCount'       => LeaveRequest::query()
                 ->whereIn('employee_id', $employeeIds)

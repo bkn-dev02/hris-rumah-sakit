@@ -2,13 +2,20 @@
 
 namespace Modules\Schedule\Services;
 
+use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Validation\ValidationException;
+use RuntimeException;
+use Throwable;
 use Modules\Schedule\Contracts\Repositories\SpCandidateRepositoryInterface;
 use Modules\Schedule\Contracts\Repositories\SpLetterRepositoryInterface;
 use Modules\Schedule\Contracts\Services\SpLetterServiceInterface;
+use Modules\Schedule\Models\SpCandidate;
 use Modules\Schedule\Models\SpLetter;
+use Modules\Master\Models\Employee;
 
 class SpLetterService implements SpLetterServiceInterface
 {
@@ -20,25 +27,105 @@ class SpLetterService implements SpLetterServiceInterface
     public function issue(int $spCandidateId, UploadedFile $file, int $issuedByEmployeeId): SpLetter
     {
         $spCandidate = $this->spCandidateRepository->find($spCandidateId);
+        if (! $spCandidate) {
+            throw new ModelNotFoundException('Kandidat SP tidak ditemukan.');
+        }
+        if ($spCandidate->status !== 'candidate' || $spCandidate->spLetter()->exists()) {
+            throw ValidationException::withMessages([
+                'file' => 'Kandidat ini sudah tidak dapat diterbitkan sebagai SP.',
+            ]);
+        }
 
+        $path = $this->storeLetterFile($file);
+
+        try {
+            return DB::transaction(
+                fn() => $this->createLetter($spCandidate, $path, $issuedByEmployeeId)
+            );
+        } catch (Throwable $exception) {
+            Storage::disk('public')->delete($path);
+            throw $exception;
+        }
+    }
+
+    public function issueManually(
+        int $employeeId,
+        int $departmentId,
+        Carbon $date,
+        string $violationDescription,
+        UploadedFile $file,
+        int $issuedByEmployeeId
+    ): SpLetter {
+        $path = $this->storeLetterFile($file);
+
+        try {
+            return DB::transaction(function () use (
+                $employeeId,
+                $departmentId,
+                $date,
+                $violationDescription,
+                $path,
+                $issuedByEmployeeId
+            ): SpLetter {
+                $candidate = $this->spCandidateRepository->create([
+                    'employee_id' => $employeeId,
+                    'date' => $date->toDateString(),
+                    'shift_id' => null,
+                    'department_id' => $departmentId,
+                    'source' => 'manual',
+                    'violation_description' => $violationDescription,
+                    'status' => 'candidate',
+                    'detected_at' => now(),
+                ]);
+
+                return $this->createLetter($candidate, $path, $issuedByEmployeeId);
+            });
+        } catch (Throwable $exception) {
+            Storage::disk('public')->delete($path);
+            throw $exception;
+        }
+    }
+
+    protected function storeLetterFile(UploadedFile $file): string
+    {
         $path = Storage::disk('public')->put('sp-letters', $file);
 
-        $spNumber = $this->spLetterRepository->countForEmployee($spCandidate->employee_id) + 1;
+        if (! $path) {
+            throw new RuntimeException('Gagal menyimpan file surat SP.');
+        }
+
+        return $path;
+    }
+
+    protected function createLetter(SpCandidate $candidate, string $path, int $issuedByEmployeeId): SpLetter
+    {
+        $candidate = SpCandidate::query()
+            ->lockForUpdate()
+            ->findOrFail($candidate->id);
+
+        if ($candidate->status !== 'candidate' || $candidate->spLetter()->exists()) {
+            throw ValidationException::withMessages([
+                'file' => 'Kandidat ini sudah tidak dapat diterbitkan sebagai SP.',
+            ]);
+        }
+
+        Employee::withTrashed()
+            ->whereKey($candidate->employee_id)
+            ->lockForUpdate()
+            ->firstOrFail();
 
         $letter = $this->spLetterRepository->create([
-            'sp_candidate_id' => $spCandidate->id,
-            'employee_id' => $spCandidate->employee_id,
+            'sp_candidate_id' => $candidate->id,
+            'employee_id' => $candidate->employee_id,
             'file_path' => $path,
-            'sp_number' => $spNumber,
+            'sp_number' => $this->spLetterRepository->countForEmployee($candidate->employee_id) + 1,
             'issued_by' => $issuedByEmployeeId,
             'issued_at' => now(),
         ]);
 
-        $this->spCandidateRepository->update($spCandidate, [
+        $this->spCandidateRepository->update($candidate, [
             'status' => 'resolved_issued',
         ]);
-
-        // TODO: notify the employee that an SP letter has been issued
 
         return $letter;
     }

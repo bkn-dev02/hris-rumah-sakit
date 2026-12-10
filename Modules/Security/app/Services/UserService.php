@@ -9,13 +9,16 @@ use Illuminate\Support\Facades\DB;
 use Modules\Security\Contracts\Repositories\UserRepositoryInterface;
 use Modules\Security\Models\User;
 use Illuminate\Support\Str;
+use Modules\Security\Services\SingleDeviceSessionService;
 
 class UserService
 {
     protected UserRepositoryInterface $userRepository;
 
-    public function __construct(UserRepositoryInterface $userRepository)
-    {
+    public function __construct(
+        UserRepositoryInterface $userRepository,
+        protected SingleDeviceSessionService $sessions
+    ) {
         $this->userRepository = $userRepository;
     }
 
@@ -94,7 +97,16 @@ class UserService
                 unset($data['password']);
             }
 
+            if ($user->is_self_registered) {
+                unset($data['is_active']);
+            }
+
+            $wasActive = $user->is_active;
             $this->userRepository->update($user, $data);
+
+            if (array_key_exists('is_active', $data) && ! $data['is_active']) {
+                $this->sessions->revoke($user);
+            }
 
             $user->roles()->sync($roleIds);
 
@@ -108,8 +120,16 @@ class UserService
 
             $user = $this->findBySlug($slug);
 
+            $this->sessions->revoke($user);
+
             return $this->userRepository->delete($user);
         });
+    }
+
+    public function revokeActiveSession(string $slug): void
+    {
+        $user = $this->findBySlug($slug);
+        $this->sessions->revoke($user);
     }
 
     public function restore(string $slug): bool

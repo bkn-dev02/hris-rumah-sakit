@@ -62,8 +62,8 @@ class SchedulePermissionSeeder extends Seeder
         $superAdmin = Role::where('code', 'super-admin')->first();
         $superAdmin?->permissions()->syncWithoutDetaching(array_values($createdIds));
 
-        // Kepala Ruangan (kepala-unit): kelola jadwal, lihat & konfirmasi manual SP di departemennya
-        Role::where('code', 'kepala-unit')->first()?->permissions()->syncWithoutDetaching([
+        // Kepala Unit: kelola jadwal, lihat & konfirmasi manual SP di departemennya
+        Role::where('code', 'kepala_unit')->first()?->permissions()->syncWithoutDetaching([
             $createdIds['schedule.manage'],
             $createdIds['schedule.view'],
             $createdIds['sp-candidates.view'],

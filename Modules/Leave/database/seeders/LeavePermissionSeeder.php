@@ -56,7 +56,7 @@ class LeavePermissionSeeder extends Seeder
         $superAdmin = Role::where('code', 'super-admin')->first();
         $superAdmin?->permissions()->syncWithoutDetaching(array_values($createdIds));
 
-        Role::whereIn('code', ['supervisor', 'kepala-unit', 'hrd', 'direktur'])
+        Role::whereIn('code', ['supervisor', 'kepala_unit', 'hrd', 'direktur'])
             ->get()
             ->each(fn(Role $role) => $role->permissions()->syncWithoutDetaching([$createdIds['leave-requests.approve']]));
     }
