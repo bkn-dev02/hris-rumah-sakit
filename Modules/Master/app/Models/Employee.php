@@ -3,6 +3,7 @@
 namespace Modules\Master\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -18,18 +19,17 @@ class Employee extends Model
 {
     use HasFactory, SoftDeletes;
 
+    protected $with = ['user'];
+
     protected $fillable = [
         'user_id',
         'slug',
         'employee_number',
-        'name',
         'gender',
         'place_of_birth',
-        'date_of_birth',
         'profession',
         'national_id_number',
         'address',
-        'phone',
         'email',
         'marital_status',
         'education_level',
@@ -44,7 +44,6 @@ class Employee extends Model
     protected function casts(): array
     {
         return [
-            'date_of_birth' => 'date',
             'hire_date' => 'date',
             'is_active' => 'boolean',
         ];
@@ -63,7 +62,22 @@ class Employee extends Model
 
     public function user(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class)->withTrashed();
+    }
+
+    public function getNameAttribute(): ?string
+    {
+        return $this->user?->name;
+    }
+
+    public function getDateOfBirthAttribute(): ?\Illuminate\Support\Carbon
+    {
+        return $this->user?->date_of_birth;
+    }
+
+    public function getPhoneAttribute(): ?string
+    {
+        return $this->user?->phone;
     }
 
     public function employmentStatus(): BelongsTo
@@ -161,6 +175,13 @@ class Employee extends Model
     public function scopeActive($query)
     {
         return $query->where('is_active', true);
+    }
+
+    public function scopeOrderByName(Builder $query): Builder
+    {
+        return $query->orderBy(
+            User::query()->select('name')->whereColumn('users.id', 'employees.user_id')
+        );
     }
 
     public function shiftSchedules(): HasMany

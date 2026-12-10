@@ -20,6 +20,14 @@ Route::prefix('schedule')->name('schedule.')->middleware(['auth'])->group(functi
             ->name('index')
             ->middleware('permission:sp-candidates.view');
 
+        Route::get('/manual/create', [SpLetterController::class, 'createManual'])
+            ->name('manual.create')
+            ->middleware('permission:sp-letters.issue');
+
+        Route::post('/manual', [SpLetterController::class, 'storeManual'])
+            ->name('manual.store')
+            ->middleware('permission:sp-letters.issue');
+
         Route::get('/{spCandidate}', [SpCandidateController::class, 'show'])
             ->name('show')
             ->middleware('permission:sp-candidates.view');

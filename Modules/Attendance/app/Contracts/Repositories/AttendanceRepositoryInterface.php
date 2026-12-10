@@ -24,11 +24,17 @@ interface AttendanceRepositoryInterface
 
     public function update(Attendance $attendance, array $data): bool;
 
-    public function findOpenForEmployee(int $employeeId): ?Attendance;
+    public function findOpenForEmployee(
+        int $employeeId,
+        ?int $attendanceId = null,
+        bool $lockForUpdate = false
+    ): ?Attendance;
 
     public function countCheckedInForDate(string $date): int;
 
     public function recentForDate(string $date, int $limit = 10): Collection;
 
     public function getCheckInTimesForEmployeesToday(array $employeeIds): array;
+
+    public function getAttendanceIdsForEmployeesToday(array $employeeIds): array;
 }

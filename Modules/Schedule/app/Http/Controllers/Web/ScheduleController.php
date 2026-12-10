@@ -67,7 +67,7 @@ class ScheduleController extends Controller
                 $query->active()->where('department_id', $departmentId);
             })
                 ->where('is_active', true)
-                ->orderBy('name')
+                ->orderByName()
                 ->get();
 
             $scheduleMap = $this->scheduleService->getScheduleMapForGrid(

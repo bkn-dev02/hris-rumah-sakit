@@ -7,15 +7,19 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Modules\Master\Contracts\Repositories\EmployeeRepositoryInterface;
 use Modules\Master\Contracts\Services\EmployeeServiceInterface;
 use Modules\Master\DTOs\EmployeeData;
 use Modules\Master\Models\Employee;
+use Modules\Security\Models\User;
+use Modules\Security\Services\SingleDeviceSessionService;
 
 class EmployeeService implements EmployeeServiceInterface
 {
     public function __construct(
-        protected EmployeeRepositoryInterface $employeeRepository
+        protected EmployeeRepositoryInterface $employeeRepository,
+        protected SingleDeviceSessionService $sessions
     ) {}
 
     public function getAll(): Collection
@@ -47,12 +51,17 @@ class EmployeeService implements EmployeeServiceInterface
     public function create(EmployeeData $data, ?string $photo = null): Employee
     {
         return DB::transaction(function () use ($data, $photo) {
+            $user = User::query()->lockForUpdate()->findOrFail($data->userId);
+            $this->ensureEmployeeProfile($user);
 
             $payload = $data->toArray();
-            $payload['slug'] = $this->generateUniqueSlug($data->name);
+            $payload['slug'] = $this->generateUniqueSlug($user->name);
             $payload['photo'] = $photo;
 
-            return $this->employeeRepository->create($payload);
+            $employee = $this->employeeRepository->create($payload);
+            $this->syncSelfRegisteredAccount($user, $data->isActive);
+
+            return $employee;
         });
     }
 
@@ -61,6 +70,9 @@ class EmployeeService implements EmployeeServiceInterface
         return DB::transaction(function () use ($slug, $data, $photo) {
 
             $employee = $this->findBySlug($slug);
+            $oldUserId = $employee->user_id;
+            $user = User::query()->lockForUpdate()->findOrFail($data->userId);
+            $this->ensureEmployeeProfile($user);
 
             $payload = $data->toArray();
 
@@ -69,6 +81,16 @@ class EmployeeService implements EmployeeServiceInterface
             }
 
             $this->employeeRepository->update($employee, $payload);
+
+            if ($oldUserId !== $data->userId) {
+                $oldUser = User::query()->lockForUpdate()->find($oldUserId);
+
+                if ($oldUser) {
+                    $this->syncSelfRegisteredAccount($oldUser, false);
+                }
+            }
+
+            $this->syncSelfRegisteredAccount($user, $data->isActive);
 
             return $employee->fresh();
         });
@@ -79,6 +101,7 @@ class EmployeeService implements EmployeeServiceInterface
         return DB::transaction(function () use ($slug) {
 
             $employee = $this->findBySlug($slug);
+            $this->syncSelfRegisteredAccount($employee->user, false);
 
             return $this->employeeRepository->delete($employee);
         });
@@ -88,7 +111,14 @@ class EmployeeService implements EmployeeServiceInterface
     {
         return DB::transaction(function () use ($slug) {
 
-            return $this->employeeRepository->restore($slug);
+            $restored = $this->employeeRepository->restore($slug);
+
+            if ($restored) {
+                $employee = $this->findBySlug($slug);
+                $this->syncSelfRegisteredAccount($employee->user, true);
+            }
+
+            return $restored;
         });
     }
 
@@ -97,6 +127,7 @@ class EmployeeService implements EmployeeServiceInterface
         return DB::transaction(function () use ($slug) {
 
             $employee = $this->findBySlug($slug, withTrashed: true);
+            $this->syncSelfRegisteredAccount($employee->user, false);
 
             return $this->employeeRepository->forceDelete($employee);
         });
@@ -114,6 +145,28 @@ class EmployeeService implements EmployeeServiceInterface
         }
 
         return $slug;
+    }
+
+    private function ensureEmployeeProfile(User $user): void
+    {
+        if (blank($user->name)) {
+            throw ValidationException::withMessages([
+                'user_id' => 'Akun yang dipilih harus memiliki nama profil.',
+            ]);
+        }
+    }
+
+    private function syncSelfRegisteredAccount(User $user, bool $isActive): void
+    {
+        if (! $user->is_self_registered || $user->is_active === $isActive) {
+            return;
+        }
+
+        $user->forceFill(['is_active' => $isActive])->save();
+
+        if (! $isActive) {
+            $this->sessions->revoke($user);
+        }
     }
 
     public function getDepartmentDistribution(): array

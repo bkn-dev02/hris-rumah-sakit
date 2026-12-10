@@ -3,6 +3,7 @@
 namespace Modules\Master\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreEmployeeRequest extends FormRequest
 {
@@ -19,16 +20,17 @@ class StoreEmployeeRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'user_id' => ['required', 'exists:users,id', 'unique:employees,user_id'],
+            'user_id' => [
+                'required',
+                Rule::exists('users', 'id')->whereNotNull('name'),
+                'unique:employees,user_id',
+            ],
             'employee_number' => ['required', 'string', 'max:30', 'unique:employees,employee_number'],
-            'name' => ['required', 'string', 'max:150'],
             'gender' => ['required', 'in:male,female'],
             'place_of_birth' => ['nullable', 'string', 'max:100'],
-            'date_of_birth' => ['nullable', 'date', 'before:today'],
             'profession' => ['nullable', 'string', 'max:100'],
             'national_id_number' => ['nullable', 'string', 'max:20'],
             'address' => ['nullable', 'string'],
-            'phone' => ['nullable', 'string', 'max:20'],
             'marital_status' => ['nullable', 'in:single,married,divorced,widowed'],
             'education_level' => ['nullable', 'string', 'max:20'],
             'education_major' => ['nullable', 'string', 'max:100'],

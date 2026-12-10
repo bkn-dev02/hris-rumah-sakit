@@ -7,6 +7,7 @@ use Modules\Security\Http\Requests\StoreUserRequest;
 use Modules\Security\Http\Requests\UpdateUserRequest;
 use Modules\Security\Services\UserService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Modules\Security\Services\RoleService;
 
 class UserController extends Controller
@@ -70,6 +71,23 @@ class UserController extends Controller
         return redirect()
             ->route('security.users.index')
             ->with('success', 'User berhasil diperbarui.');
+    }
+
+    public function revokeSession(string $slug)
+    {
+        $user = $this->userService->findBySlug($slug);
+
+        if (Auth::id() === $user->id) {
+            return back()->withErrors([
+                'session' => 'Anda tidak dapat mencabut sesi perangkat yang sedang digunakan.',
+            ]);
+        }
+
+        $this->userService->revokeActiveSession($slug);
+
+        return redirect()
+            ->route('security.users.index')
+            ->with('success', 'Sesi perangkat user berhasil dicabut.');
     }
 
     public function destroy(string $slug)

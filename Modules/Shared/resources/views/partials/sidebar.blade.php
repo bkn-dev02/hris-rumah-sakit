@@ -1,5 +1,25 @@
 <aside
-    x-data="{ openMenu: '{{ $openMenu }}' }"
+    x-data="{
+        openMenus: @js($openMenu !== '' ? [$openMenu] : []),
+        activeMenu: @js($openMenu),
+        isDesktopHover() {
+            return window.matchMedia('(min-width: 1024px) and (hover: hover)').matches;
+        },
+        menuIsOpen(menu) {
+            return this.openMenus.includes(menu);
+        },
+        expandMenu(menu) {
+            if (!this.menuIsOpen(menu)) this.openMenus.push(menu);
+        },
+        toggleMenu(menu) {
+            this.openMenus = this.menuIsOpen(menu)
+                ? this.openMenus.filter(openMenu => openMenu !== menu)
+                : [...this.openMenus, menu];
+        },
+        restoreActiveMenus() {
+            this.openMenus = this.activeMenu ? [this.activeMenu] : [];
+        }
+    }"
     x-show="window.innerWidth >= 1024 || mobileSidebarOpen"
     x-transition:enter="transition ease-out duration-200"
     x-transition:enter-start="opacity-0 -translate-x-4"
@@ -8,6 +28,8 @@
     x-transition:leave-start="opacity-100 translate-x-0"
     x-transition:leave-end="opacity-0 -translate-x-4"
     @click.outside="if (window.innerWidth < 1024) mobileSidebarOpen = false"
+    @mouseleave="if (isDesktopHover()) restoreActiveMenus()"
+    @focusout="if (!$el.contains($event.relatedTarget) && !$el.matches(':hover')) restoreActiveMenus()"
     class="fixed inset-y-0 left-0 top-16 z-40 flex w-[85vw] max-w-xs flex-col overflow-hidden bg-[#1f4d3d] shadow-2xl transition-transform duration-200 ease-out lg:w-64 lg:translate-x-0 lg:shadow-lg"
     :class="window.innerWidth < 1024 ? (mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full') : ''">
     <div class="border-b border-[#2d5d4d] bg-[#173f34] px-4 py-4 lg:hidden">
@@ -71,9 +93,10 @@
 
     <nav class="flex-1 overflow-y-auto px-3 py-4 pb-40 lg:pt-4 lg:pb-4">
         <ul class="space-y-1">
-            @foreach($menus as $menu)
+            @foreach($menus as $menuIndex => $menu)
             @php
             $hasChildren = isset($menu['children']);
+            $submenuId = 'sidebar-submenu-'.$menuIndex;
             $childPatterns = $hasChildren ? collect($menu['children'])
             ->flatMap(fn ($c) => $c['active'])
             ->all()
@@ -85,7 +108,11 @@
             && app(\Modules\DailyReport\Contracts\Services\DailyReportServiceInterface::class)->hasUnseenSubmissions();
             @endphp
 
-            <li>
+            <li
+                @if($hasChildren)
+                @mouseenter="if (isDesktopHover()) expandMenu('{{ $menu['label'] }}')"
+                @focusin="if (isDesktopHover()) expandMenu('{{ $menu['label'] }}')"
+                @endif>
                 @if($hasChildren)
 
                 <div class="flex items-center overflow-hidden rounded-xl border-l-4 transition-all duration-200 {{ $isActive ? 'border-[#dfeee1] bg-[#edf5ee] text-[#1f4d3d] shadow-sm ring-1 ring-white/10' : 'border-transparent text-[#edf5ee] hover:border-[#dfeee1] hover:bg-[#2a684f]/80' }}">
@@ -98,13 +125,17 @@
 
                     <button
                         type="button"
-                        @click="openMenu = openMenu === '{{ $menu['label'] }}' ? '' : '{{ $menu['label'] }}'"
+                        @click="if (isDesktopHover()) expandMenu('{{ $menu['label'] }}'); else toggleMenu('{{ $menu['label'] }}')"
+                        :aria-expanded="menuIsOpen('{{ $menu['label'] }}')"
+                        aria-controls="{{ $submenuId }}"
                         class="flex items-center justify-center px-3 py-2.5 text-[#dfeee1] transition-colors hover:text-white">
-                        <i class="fa-solid fa-chevron-down text-[10px] transition-transform duration-200" :class="openMenu === '{{ $menu['label'] }}' && 'rotate-180'"></i>
+                        <i class="fa-solid fa-chevron-down text-[10px] transition-transform duration-200" :class="menuIsOpen('{{ $menu['label'] }}') && 'rotate-180'"></i>
                     </button>
                 </div>
                 <ul
-                    x-show="openMenu === '{{ $menu['label'] }}'"
+                    id="{{ $submenuId }}"
+                    x-cloak
+                    x-show="menuIsOpen('{{ $menu['label'] }}')"
                     x-transition:enter="transition ease-out duration-200"
                     x-transition:enter-start="opacity-0 -translate-y-1"
                     x-transition:enter-end="opacity-100 translate-y-0"

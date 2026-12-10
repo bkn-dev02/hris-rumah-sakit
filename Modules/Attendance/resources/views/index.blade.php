@@ -242,9 +242,17 @@
                             {{ $entry['work_duration'] ?? '-' }}
                         </span>
 
-                        <a href="" class="col-span-1 text-center bg-emerald-700 rounded-full text-xs p-2 text-slate-100 hover:text-slate-200 sm:col-span-1">
-                            Detail
-                        </a>
+                        <div class="col-span-1 text-center">
+                            @if ($entry['attendance_id'])
+                            <a href="{{ route('attendance.attendances.show', $entry['attendance_id']) }}"
+                                class="inline-flex items-center gap-2 rounded-lg bg-gradient-to-br from-[#173f34] via-[#1f4d3d] to-[#2a684f] hover:bg-gradient-to-tl px-4 py-2 text-sm font-medium text-white transition duration-200"
+                                aria-label="Lihat detail absensi">
+                                <i class="fa-solid fa-eye text-sm"></i>
+                            </a>
+                            @else
+                            <span class="text-slate-400">-</span>
+                            @endif
+                        </div>
                     </div>
                     @endforeach
                 </div>

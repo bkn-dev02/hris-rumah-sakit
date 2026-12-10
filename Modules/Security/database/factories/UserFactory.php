@@ -22,6 +22,9 @@ class UserFactory extends Factory
 
         return [
             'slug'          => Str::slug($username),
+            'name'          => fake()->name(),
+            'date_of_birth' => fake()->date('Y-m-d', '2005-12-31'),
+            'phone'         => fake()->unique()->numerify('08##########'),
             'username'      => $username,
             'email'         => fake()->unique()->safeEmail(),
             'password'      => static::$password ??= Hash::make('password'),

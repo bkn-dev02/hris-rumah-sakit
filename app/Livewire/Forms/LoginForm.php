@@ -30,7 +30,7 @@ class LoginForm extends Form
     {
         $this->ensureIsNotRateLimited();
 
-        if (! Auth::attempt($this->credentials(), $this->remember)) {
+        if (! Auth::guard('web')->attempt($this->credentials(), $this->remember)) {
             RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([
@@ -51,6 +51,7 @@ class LoginForm extends Form
         return [
             $field     => $this->login,
             'password' => $this->password,
+            'is_active' => true,
         ];
     }
 

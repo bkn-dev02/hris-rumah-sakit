@@ -17,6 +17,9 @@ class UpdateUserRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->merge([
+            'name' => trim((string) $this->input('name')),
+            'email' => Str::lower(trim((string) $this->input('email'))),
+            'phone' => trim((string) $this->input('phone')),
             'username' => Str::of($this->username)
                 ->trim()
                 ->lower()
@@ -30,8 +33,6 @@ class UpdateUserRequest extends FormRequest
         $slug = $this->route('slug');
 
         return [
-            'employee_id' => ['nullable', 'integer'],
-
             'username' => [
                 'required',
                 'string',
@@ -48,6 +49,15 @@ class UpdateUserRequest extends FormRequest
                 Rule::unique('users', 'email')->ignore($slug, 'slug'),
             ],
 
+            'name' => ['required', 'string', 'max:150'],
+            'date_of_birth' => ['required', 'date', 'before:today'],
+            'phone' => [
+                'required',
+                'string',
+                'max:20',
+                Rule::unique('users', 'phone')->ignore($slug, 'slug'),
+            ],
+
             'is_active' => [
                 'required',
                 'boolean',
@@ -60,9 +70,11 @@ class UpdateUserRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'employee_id' => 'pegawai',
             'username' => 'username',
             'email' => 'email',
+            'name' => 'nama',
+            'date_of_birth' => 'tanggal lahir',
+            'phone' => 'nomor HP',
             'is_active' => 'status aktif',
         ];
     }

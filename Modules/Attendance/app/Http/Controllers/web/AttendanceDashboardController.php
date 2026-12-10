@@ -90,12 +90,13 @@ class AttendanceDashboardController extends Controller
                 });
             }
 
-            $employees = $employeesQuery->orderBy('name')->get();
+            $employees = $employeesQuery->orderByName()->get();
 
             $today = Carbon::today();
             $employeeIds = $employees->pluck('id')->toArray(); // <- definisikan sekali di awal, biar reuse
 
             $checkInTimes = $this->attendanceService->getCheckInTimesForEmployeesToday($employeeIds);
+            $attendanceIds = $this->attendanceService->getAttendanceIdsForEmployeesToday($employeeIds);
             $punctualityLabels = $this->attendanceService->getCheckInStatusForEmployeesToday($employeeIds);
             $checkOutTimes = $this->attendanceService->getCheckOutTimesForEmployeesToday($employeeIds);
 
@@ -116,6 +117,7 @@ class AttendanceDashboardController extends Controller
                 $byShift[$shift->id]['shift'] = $shift;
                 $byShift[$shift->id]['employees'][] = [
                     'employee' => $employee,
+                    'attendance_id' => $attendanceIds[$employee->id] ?? null,
                     'checked_in_at' => $checkInTimes[$employee->id] ?? null,
                     'punctuality_label' => $punctualityLabels[$employee->id] ?? null,
                     'checked_out_at' => $checkOutTimes[$employee->id] ?? null,

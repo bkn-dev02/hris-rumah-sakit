@@ -280,6 +280,21 @@
 
                                     @else
 
+                                    @if($user->activeSession && !$user->activeSession->revoked_at && ($user->activeSession->expires_at === null || $user->activeSession->expires_at->isFuture()))
+                                    <form
+                                        method="POST"
+                                        action="{{ route('security.users.revokeSession', $user->slug) }}"
+                                        onsubmit="return confirm('Cabut sesi aktif user ini?')">
+                                        @csrf
+                                        <button
+                                            type="submit"
+                                            class="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition-all duration-200 hover:bg-amber-50 hover:text-amber-600 hover:shadow-sm"
+                                            title="Cabut sesi perangkat">
+                                            <i class="fa-solid fa-mobile-screen-button text-sm"></i>
+                                        </button>
+                                    </form>
+                                    @endif
+
                                     {{-- Edit --}}
                                     <a
                                         href="{{ route('security.users.edit', $user->slug) }}"

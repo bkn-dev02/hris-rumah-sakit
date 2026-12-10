@@ -55,6 +55,7 @@ class AttendanceController extends Controller
         return response()->json([
             'success' => true,
             'message' => $data ? 'Data ditemukan.' : 'Belum ada absensi hari ini.',
+            'available_action' => $data === null ? 'check-in' : $data['available_action'],
             'data'    => $data,
         ]);
     }
@@ -64,6 +65,9 @@ class AttendanceController extends Controller
         $employeeId = $this->resolveEmployeeId($request);
 
         try {
+            $attendanceId = $request->input('attendance_id');
+            $this->attendanceService->assertCanCheckOut($employeeId, $attendanceId);
+
             $attendance = DB::transaction(function () use ($request, $employeeId) {
                 $photoPath = $request->file('photo')->store('attendance/check-outs', 'public');
                 $location = AttendanceLocation::findOrFail($request->location_id);
@@ -82,7 +86,11 @@ class AttendanceController extends Controller
                     'note' => $request->note,
                 ]);
 
-                return $this->attendanceService->checkOut($employeeId, $checkOut->id);
+                return $this->attendanceService->checkOut(
+                    $employeeId,
+                    $checkOut->id,
+                    $request->input('attendance_id')
+                );
             });
         } catch (AttendanceException $e) {
             return response()->json([

@@ -10,14 +10,14 @@ interface SpCandidateServiceInterface
     /**
      * Run the compliance check for one employee/date/shift, 30 minutes after shift start.
      * Applies the check order: holiday -> cuti -> emergency attendance -> manual confirmation.
-     * Creates an SpCandidate if none of those apply and the employee hasn't checked in yet.
+     * A normal check-in within the first 30 minutes prevents an SpCandidate; later check-ins do not.
      * Called by the scheduled command, idempotent per (employee_id, date, shift_id).
      */
     public function runCheck(int $employeeId, Carbon $date, int $shiftId): ?SpCandidate;
 
     /**
-     * Handle a late check-in for an employee who already has an open SpCandidate:
-     * update status to pending_decision and notify HRD.
+     * Create or update an SpCandidate for a check-in later than the 30-minute grace period.
+     * The candidate is moved to pending_decision for HRD review.
      */
     public function handleLateCheckin(int $employeeId, Carbon $date, int $shiftId, Carbon $checkedInAt): void;
 

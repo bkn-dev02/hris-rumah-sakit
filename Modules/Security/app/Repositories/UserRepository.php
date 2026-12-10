@@ -24,6 +24,7 @@ class UserRepository implements UserRepositoryInterface
     public function paginate(int $perPage = 25, bool $trashed = false): LengthAwarePaginator
     {
         return $this->model
+            ->with(['roles', 'activeSession'])
             ->when($trashed, fn($query) => $query->onlyTrashed())
             ->orderBy('username')
             ->paginate($perPage);
@@ -88,8 +89,16 @@ class UserRepository implements UserRepositoryInterface
     public function availableForEmployee(?int $includeUserId = null): Collection
     {
         return $this->model
-            ->whereDoesntHave('employee')
-            ->when($includeUserId, fn($query) => $query->orWhere('id', $includeUserId))
+            ->where(function ($query) use ($includeUserId) {
+                $query->where(function ($available) {
+                    $available->whereDoesntHave('employee')
+                        ->whereNotNull('name');
+                });
+
+                if ($includeUserId !== null) {
+                    $query->orWhere('id', $includeUserId);
+                }
+            })
             ->orderBy('username')
             ->get();
     }

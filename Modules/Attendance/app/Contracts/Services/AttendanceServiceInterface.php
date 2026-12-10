@@ -10,6 +10,8 @@ interface AttendanceServiceInterface
 {
     public function checkIn(int $employeeId, int $checkInId): Attendance;
 
+    public function assertCanCheckIn(int $employeeId, ?int $checkInId = null): void;
+
     public function todayFor(int $employeeId): ?Attendance;
 
     public function paginate(int $perPage = 15, array $filters = []): LengthAwarePaginator;
@@ -36,9 +38,13 @@ interface AttendanceServiceInterface
 
     public function historyForDisplay(int $employeeId, ?string $startDate = null, ?string $endDate = null): array;
 
-    public function checkOut(int $employeeId, int $checkOutId): Attendance;
+    public function assertCanCheckOut(int $employeeId, ?int $attendanceId = null): void;
+
+    public function checkOut(int $employeeId, int $checkOutId, ?int $attendanceId = null): Attendance;
 
     public function getCheckInTimesForEmployeesToday(array $employeeIds): array;
+
+    public function getAttendanceIdsForEmployeesToday(array $employeeIds): array;
 
     public function getMonthlyPersonalSummary(int $employeeId, int $year, int $month): array;
 }

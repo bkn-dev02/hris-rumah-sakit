@@ -136,14 +136,15 @@ class DailyReportRepository implements DailyReportRepositoryInterface
     {
         $query = DailyReport::query()
             ->join('schedules', 'schedules.id', '=', 'daily_reports.schedule_id')
-            ->join('employees', 'employees.id', '=', 'schedules.employee_id');
+            ->join('employees', 'employees.id', '=', 'schedules.employee_id')
+            ->join('users', 'users.id', '=', 'employees.user_id');
 
         $search = $filters['search'] ?? null;
 
         if (! empty($search)) {
             $query->where(function ($q) use ($search) {
                 $q->where('daily_reports.title', 'like', '%'.$search.'%')
-                    ->orWhere('employees.name', 'like', '%'.$search.'%')
+                    ->orWhere('users.name', 'like', '%'.$search.'%')
                     ->orWhere('employees.employee_number', 'like', '%'.$search.'%')
                     ->orWhereHas('items', fn ($itemQuery) => $itemQuery->where('content', 'like', '%'.$search.'%'));
             });

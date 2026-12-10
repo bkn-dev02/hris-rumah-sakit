@@ -10,6 +10,14 @@ class AttendanceStatus extends Model
 {
     use HasFactory, SoftDeletes;
 
+    public const SYSTEM_MANAGED_CODES = [
+        'HADIR',
+        'TERLAMBAT',
+        'PULANG_CEPAT',
+        'LUPA_CHECKOUT',
+        'CUTI',
+    ];
+
     protected $fillable = [
         'code',
         'name',

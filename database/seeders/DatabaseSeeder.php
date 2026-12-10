@@ -2,9 +2,13 @@
 
 namespace Database\Seeders;
 
-use Modules\Security\Database\Seeders\SecurityDatabaseSeeder;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use Modules\Attendance\Database\Seeders\AttendanceDatabaseSeeder;
+use Modules\Leave\Database\Seeders\LeaveDatabaseSeeder;
+use Modules\Master\Database\Seeders\MasterDatabaseSeeder;
+use Modules\Schedule\Database\Seeders\ScheduleDatabaseSeeder;
+use Modules\Security\Database\Seeders\SecurityDatabaseSeeder;
 
 class DatabaseSeeder extends Seeder
 {
@@ -17,6 +21,10 @@ class DatabaseSeeder extends Seeder
     {
         $this->call([
             SecurityDatabaseSeeder::class,
+            MasterDatabaseSeeder::class,
+            AttendanceDatabaseSeeder::class,
+            LeaveDatabaseSeeder::class,
+            ScheduleDatabaseSeeder::class,
         ]);
     }
 }

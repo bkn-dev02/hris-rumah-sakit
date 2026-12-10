@@ -9,12 +9,34 @@
     <div class="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{{ session('success') }}</div>
     @endif
 
-    <div class="flex items-center gap-2">
-        <a href="{{ route('attendance.index') }}" class="w-10 h-10 flex items-center justify-center rounded-full bg-[#173f34] hover:bg-[#173f34] transition duration-200 translate-x-0 hover:-translate-x-1">
-            <i class="fa fa-arrow-left text-md text-[#edf5ee]"></i>
-        </a>
-        <h1 class="text-xl font-bold text-[#1f4d3d]">Rekap Absensi</h1>
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex items-center gap-2">
+            <a href="{{ route('attendance.index') }}" class="w-10 h-10 flex items-center justify-center rounded-full bg-[#173f34] hover:bg-[#173f34] transition duration-200 translate-x-0 hover:-translate-x-1">
+                <i class="fa fa-arrow-left text-md text-[#edf5ee]"></i>
+            </a>
+            <h1 class="text-xl font-bold text-[#1f4d3d]">Rekap Absensi</h1>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            <button type="button" data-open-export-modal="attendance-excel-export-modal"
+                class="inline-flex items-center gap-2 rounded-xl bg-[#173f34] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#2a684f]">
+                <i class="fa-solid fa-file-excel"></i> Export Excel
+            </button>
+            <button type="button" data-open-export-modal="attendance-pdf-export-modal"
+                class="inline-flex items-center gap-2 rounded-xl bg-rose-700 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-rose-800">
+                <i class="fa-solid fa-file-pdf"></i> Export PDF
+            </button>
+            <button type="button" data-open-export-modal="attendance-summary-excel-export-modal"
+                class="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-emerald-800">
+                <i class="fa-solid fa-file-excel"></i> Excel Ringkasan
+            </button>
+        </div>
     </div>
+
+    @if ($errors->any())
+    <div class="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+        {{ $errors->first() }}
+    </div>
+    @endif
 
     {{-- Filter --}}
     <form method="GET" class="mt-4 rounded-md bg-[#edf5ee] p-5 shadow-md border border-[#dfeee1]">
@@ -149,4 +171,5 @@
     <div class="mt-4">{{ $attendances->links() }}</div>
 
 </div>
+@include('attendance::attendances._export_modals', ['departments' => $departments])
 @endsection

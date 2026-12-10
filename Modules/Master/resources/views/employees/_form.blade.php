@@ -1,13 +1,19 @@
 ﻿@php $isEdit = isset($employee); @endphp
+@php $selectedUser = $users->firstWhere('id', old('user_id', $employee->user_id ?? null)); @endphp
 
 <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
 
     <div class="sm:col-span-2">
         <label class="mb-1 block text-sm font-medium text-[#1f4d3d]">Akun User</label>
-        <select name="user_id" class="w-full rounded-lg border border-[#dfeee1] py-2 px-3 text-sm focus:border-[#2a684f] focus:outline-none focus:ring-1 focus:ring-[#dfeee1]">
+        <select id="employee-user" name="user_id" class="w-full rounded-lg border border-[#dfeee1] py-2 px-3 text-sm focus:border-[#2a684f] focus:outline-none focus:ring-1 focus:ring-[#dfeee1]">
             <option value="">-- Pilih Akun User --</option>
             @foreach($users as $user)
-            <option value="{{ $user->id }}" @selected(old('user_id', $employee->user_id ?? null) == $user->id)>
+            <option
+                value="{{ $user->id }}"
+                data-name="{{ $user->name }}"
+                data-date-of-birth="{{ $user->date_of_birth?->toDateString() }}"
+                data-phone="{{ $user->phone }}"
+                @selected(old('user_id', $employee->user_id ?? null) == $user->id)>
                 {{ $user->username }} ({{ $user->email }})
             </option>
             @endforeach
@@ -25,9 +31,8 @@
 
     <div>
         <label class="mb-1 block text-sm font-medium text-[#1f4d3d]">Nama Lengkap</label>
-        <input type="text" name="name" value="{{ old('name', $employee->name ?? '') }}"
-            class="w-full rounded-lg border border-[#dfeee1] py-2 px-3 text-sm focus:border-[#2a684f] focus:outline-none focus:ring-1 focus:ring-[#dfeee1]">
-        @error('name') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
+        <input id="employee-profile-name" type="text" value="{{ $selectedUser?->name ?? '' }}" readonly
+            class="w-full rounded-lg border border-[#dfeee1] bg-slate-50 py-2 px-3 text-sm">
     </div>
 
     <div>
@@ -69,9 +74,8 @@
 
     <div>
         <label class="mb-1 block text-sm font-medium text-[#1f4d3d]">Tanggal Lahir</label>
-        <input type="date" name="date_of_birth" value="{{ old('date_of_birth', $employee->date_of_birth?->toDateString() ?? '') }}"
-            class="w-full rounded-lg border border-[#dfeee1] py-2 px-3 text-sm focus:border-[#2a684f] focus:outline-none focus:ring-1 focus:ring-[#dfeee1]">
-        @error('date_of_birth') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
+        <input id="employee-profile-date-of-birth" type="date" value="{{ $selectedUser?->date_of_birth?->toDateString() ?? '' }}" readonly
+            class="w-full rounded-lg border border-[#dfeee1] bg-slate-50 py-2 px-3 text-sm">
     </div>
 
     <div>
@@ -101,10 +105,19 @@
 
     <div>
         <label class="mb-1 block text-sm font-medium text-[#1f4d3d]">Telepon</label>
-        <input type="text" name="phone" value="{{ old('phone', $employee->phone ?? '') }}"
-            class="w-full rounded-lg border border-[#dfeee1] py-2 px-3 text-sm focus:border-[#2a684f] focus:outline-none focus:ring-1 focus:ring-[#dfeee1]">
-        @error('phone') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
+        <input id="employee-profile-phone" type="text" value="{{ $selectedUser?->phone ?? '' }}" readonly
+            class="w-full rounded-lg border border-[#dfeee1] bg-slate-50 py-2 px-3 text-sm">
     </div>
+
+    <script>
+        document.getElementById('employee-user')?.addEventListener('change', function () {
+            const option = this.options[this.selectedIndex];
+
+            document.getElementById('employee-profile-name').value = option.dataset.name || '';
+            document.getElementById('employee-profile-date-of-birth').value = option.dataset.dateOfBirth || '';
+            document.getElementById('employee-profile-phone').value = option.dataset.phone || '';
+        });
+    </script>
 
     <div>
         <label class="mb-1 block text-sm font-medium text-[#1f4d3d]">Pendidikan Terakhir</label>

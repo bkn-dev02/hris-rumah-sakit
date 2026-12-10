@@ -105,7 +105,7 @@ class LeaveRequestRepository implements LeaveRequestRepositoryInterface
             ->when($filters['leave_type_id'] ?? null, fn($q, $id) => $q->where('leave_type_id', $id))
             ->when($filters['year'] ?? null, fn($q, $year) => $q->whereYear('start_date', $year))
             ->when($filters['employee_search'] ?? null, function ($q, $search) {
-                $q->whereHas('employee', fn($eq) => $eq->where('name', 'like', "%{$search}%"));
+                $q->whereHas('employee.user', fn($userQuery) => $userQuery->where('name', 'like', "%{$search}%"));
             })
             ->orderByDesc('created_at')
             ->paginate($perPage)

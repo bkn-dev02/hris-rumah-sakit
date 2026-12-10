@@ -62,12 +62,16 @@
                 <a href="{{ route('attendance.statuses.edit', $status->id) }}" class="bg-[#173f34] hover:bg-[#173f34] text-white rounded-full px-3 py-1 transition duration-200 flex items-center justify-center gap-1 hover:-translate-y-1 hover:shadow-lg">
                     <i class="fa fa-pen text-sm"></i> Edit
                 </a>
+                @if(in_array($status->code, \Modules\Attendance\Models\AttendanceStatus::SYSTEM_MANAGED_CODES, true))
+                <span class="rounded-full bg-slate-100 px-3 py-1 text-center text-slate-500">Status sistem</span>
+                @else
                 <form method="POST" action="{{ route('attendance.statuses.destroy', $status->id) }}" onsubmit="return confirm('Hapus status ini?')">
                     @csrf @method('DELETE')
                     <button type="submit" class="w-full bg-red-900 hover:bg-red-800 text-white rounded-full px-3 py-1 transition duration-200 flex items-center justify-center gap-1 hover:-translate-y-1 hover:shadow-lg">
                         <i class="fa fa-trash text-sm"></i> Hapus
                     </button>
                 </form>
+                @endif
             </div>
         </div>
         @empty

@@ -41,6 +41,8 @@ class CheckInController extends Controller
 
         try {
             $checkIn = DB::transaction(function () use ($request, $employee) {
+                $this->attendanceService->assertCanCheckIn($employee->id);
+
                 $photoPath = $request->file('photo')->store('attendance/check-ins', 'public');
 
                 $location = \Modules\Attendance\Models\AttendanceLocation::findOrFail($request->location_id);

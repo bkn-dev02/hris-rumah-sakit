@@ -4,8 +4,10 @@ namespace Modules\Security\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Modules\Schedule\Contracts\Services\ScheduleServiceInterface;
 use Modules\Master\Models\Shift;
 
@@ -50,29 +52,46 @@ class ProfileController extends Controller
             'name' => 'sometimes|string|max:255',
             'gender' => 'sometimes|in:male,female',
             'place_of_birth' => 'sometimes|nullable|string|max:255',
-            'date_of_birth' => 'sometimes|nullable|date',
+            'date_of_birth' => 'sometimes|nullable|date|before:today',
             'national_id_number' => 'sometimes|nullable|string|max:32',
             'address' => 'sometimes|nullable|string',
-            'phone' => 'sometimes|nullable|string|max:20',
+            'phone' => [
+                'sometimes',
+                'required',
+                'string',
+                'max:20',
+                Rule::unique('users', 'phone')->ignore($user->id),
+            ],
             'marital_status' => 'sometimes|nullable|string|max:50',
             'education_level' => 'sometimes|nullable|string|max:50',
             'education_major' => 'sometimes|nullable|string|max:100',
             'photo' => 'sometimes|nullable|image|max:2048',
         ]);
 
+        $userData = array_intersect_key($validated, array_flip(['name', 'date_of_birth', 'phone']));
+        $employeeData = array_diff_key($validated, $userData);
+
         if ($request->hasFile('photo')) {
             if ($employee->photo) {
                 Storage::disk('public')->delete($employee->photo);
             }
-            $validated['photo'] = $request->file('photo')->store('employees/photos', 'public');
+            $employeeData['photo'] = $request->file('photo')->store('employees/photos', 'public');
         }
 
-        $employee->update($validated);
+        DB::transaction(function () use ($user, $employee, $userData, $employeeData): void {
+            if ($userData !== []) {
+                $user->update($userData);
+            }
+
+            if ($employeeData !== []) {
+                $employee->update($employeeData);
+            }
+        });
 
         return response()->json([
             'success' => true,
             'message' => 'Profil berhasil diperbarui.',
-            'data'    => $this->formatEmployee($user, $employee->fresh()),
+            'data'    => $this->formatEmployee($user->fresh(), $employee->fresh()),
         ]);
     }
 
