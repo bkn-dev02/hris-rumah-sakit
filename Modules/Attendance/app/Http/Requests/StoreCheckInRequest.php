@@ -19,6 +19,7 @@ class StoreCheckInRequest extends FormRequest
             'photo' => ['required', 'image', 'max:10240'],
             'location_id' => ['required', 'integer', 'exists:attendance_locations,id'],
             'note' => ['nullable', 'string'],
+            'device' => ['nullable', 'string', 'max:100'],
         ];
     }
 }

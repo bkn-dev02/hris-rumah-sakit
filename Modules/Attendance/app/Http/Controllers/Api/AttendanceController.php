@@ -5,6 +5,7 @@ namespace Modules\Attendance\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Modules\Attendance\Contracts\Services\AttendanceServiceInterface;
 use Modules\Attendance\Contracts\Services\CheckOutServiceInterface;
 use Modules\Attendance\Exceptions\AttendanceException;
@@ -72,6 +73,8 @@ class AttendanceController extends Controller
                 $photoPath = $request->file('photo')->store('attendance/check-outs', 'public');
                 $location = AttendanceLocation::findOrFail($request->location_id);
                 $distance = $location->distanceTo((float) $request->latitude, (float) $request->longitude);
+                $userAgent = $request->userAgent();
+                $device = $request->input('device') ?? ($userAgent === null ? null : Str::limit($userAgent, 255, ''));
 
                 $checkOut = $this->checkOutService->create([
                     'employee_id' => $employeeId,
@@ -82,7 +85,7 @@ class AttendanceController extends Controller
                     'location_id' => $request->location_id,
                     'distance_meters' => (int) $distance,
                     'ip' => $request->ip(),
-                    'device' => $request->userAgent(),
+                    'device' => $device,
                     'note' => $request->note,
                 ]);
 

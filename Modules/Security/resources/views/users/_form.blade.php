@@ -1,4 +1,7 @@
-﻿@php $isEdit = isset($user); @endphp
+﻿@php
+    $isEdit = isset($user);
+    $dateOfBirth = $isEdit ? $user->date_of_birth?->toDateString() : '';
+@endphp
 
 <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
 
@@ -11,7 +14,7 @@
 
     <div>
         <label class="mb-1 block text-sm font-medium text-[#2a684f]">Tanggal Lahir</label>
-        <input type="date" name="date_of_birth" value="{{ old('date_of_birth', $user->date_of_birth?->toDateString() ?? '') }}" required
+        <input type="date" name="date_of_birth" value="{{ old('date_of_birth', $dateOfBirth) }}" required
             class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-[#2a684f] focus:outline-none focus:ring-1 focus:ring-[#dfeee1]">
         @error('date_of_birth') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
     </div>

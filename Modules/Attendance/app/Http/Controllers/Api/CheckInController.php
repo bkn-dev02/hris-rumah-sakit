@@ -8,6 +8,7 @@ use Modules\Attendance\Contracts\Services\CheckInServiceInterface;
 use Modules\Attendance\Http\Requests\StoreCheckInRequest;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Modules\Attendance\Contracts\Services\AttendanceServiceInterface;
 use Modules\Attendance\Exceptions\AttendanceException;
 
@@ -47,6 +48,8 @@ class CheckInController extends Controller
 
                 $location = \Modules\Attendance\Models\AttendanceLocation::findOrFail($request->location_id);
                 $distance = $location->distanceTo((float) $request->latitude, (float) $request->longitude);
+                $userAgent = $request->userAgent();
+                $device = $request->input('device') ?? ($userAgent === null ? null : Str::limit($userAgent, 255, ''));
 
                 $checkIn = $this->checkInService->create([
                     'employee_id' => $employee->id,
@@ -57,7 +60,7 @@ class CheckInController extends Controller
                     'location_id' => $request->location_id,
                     'distance_meters' => (int) $distance,
                     'ip' => $request->ip(),
-                    'device' => $request->userAgent(),
+                    'device' => $device,
                     'note' => $request->note,
                 ]);
 

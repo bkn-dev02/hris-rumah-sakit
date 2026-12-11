@@ -9,16 +9,21 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Modules\Master\Contracts\Repositories\EmployeeRepositoryInterface;
+use Modules\Master\Contracts\Services\EmployeePlacementServiceInterface;
 use Modules\Master\Contracts\Services\EmployeeServiceInterface;
 use Modules\Master\DTOs\EmployeeData;
+use Modules\Master\DTOs\EmployeePlacementData;
+use Modules\Master\DTOs\InitialEmployeePlacementData;
 use Modules\Master\Models\Employee;
 use Modules\Security\Models\User;
+use Modules\Security\Models\Role;
 use Modules\Security\Services\SingleDeviceSessionService;
 
 class EmployeeService implements EmployeeServiceInterface
 {
     public function __construct(
         protected EmployeeRepositoryInterface $employeeRepository,
+        protected EmployeePlacementServiceInterface $placementService,
         protected SingleDeviceSessionService $sessions
     ) {}
 
@@ -48,17 +53,38 @@ class EmployeeService implements EmployeeServiceInterface
         return $employee;
     }
 
-    public function create(EmployeeData $data, ?string $photo = null): Employee
+    public function create(
+        EmployeeData $data,
+        ?string $photo = null,
+        ?InitialEmployeePlacementData $initialPlacement = null,
+        ?int $attendanceLocationId = null
+    ): Employee
     {
-        return DB::transaction(function () use ($data, $photo) {
+        return DB::transaction(function () use ($data, $photo, $initialPlacement, $attendanceLocationId) {
             $user = User::query()->lockForUpdate()->findOrFail($data->userId);
             $this->ensureEmployeeProfile($user);
 
             $payload = $data->toArray();
             $payload['slug'] = $this->generateUniqueSlug($user->name);
             $payload['photo'] = $photo;
+            $payload['attendance_location_id'] = $attendanceLocationId;
 
             $employee = $this->employeeRepository->create($payload);
+            $pegawaiRole = Role::query()->where('code', 'pegawai')->firstOrFail();
+            $user->roles()->syncWithoutDetaching([$pegawaiRole->id]);
+
+            if ($initialPlacement) {
+                $this->placementService->createPlacement(new EmployeePlacementData(
+                    employeeId: $employee->id,
+                    departmentId: $initialPlacement->departmentId,
+                    positionId: $initialPlacement->positionId,
+                    startDate: $initialPlacement->startDate,
+                    isTemporary: $initialPlacement->isTemporary,
+                    notes: $initialPlacement->notes,
+                    createdBy: $initialPlacement->createdBy,
+                ));
+            }
+
             $this->syncSelfRegisteredAccount($user, $data->isActive);
 
             return $employee;
