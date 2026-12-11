@@ -10,7 +10,8 @@ test('registration screen shows the staged registration flow', function () {
         ->assertSee('Email')
         ->assertSee('Nomor HP')
         ->assertSee('Data diri')
-        ->assertSee('Password');
+        ->assertSee('Password')
+        ->assertSee('Progres registrasi');
 });
 
 test('registration creates an inactive account and generates username from birth day', function () {

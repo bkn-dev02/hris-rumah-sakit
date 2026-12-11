@@ -80,7 +80,7 @@ test('non-admin login keeps the intended destination', function () {
         ->assertRedirect('/security');
 });
 
-test('mobile and web login cannot use the same account at once and logout releases the lock', function () {
+test('mobile and web sessions can coexist and mobile logout only revokes its own token', function () {
     $user = User::factory()->create();
 
     $mobileLogin = $this->postJson('/api/v1/login', [
@@ -93,30 +93,29 @@ test('mobile and web login cannot use the same account at once and logout releas
     $this->post('/login', [
         'login' => $user->username,
         'password' => 'password',
-    ])->assertSessionHasErrors('login');
+    ])->assertRedirect(route('dashboard.index', absolute: false));
 
     $this->withToken($token)
+        ->getJson('/api/v1/me')
+        ->assertOk();
+
+    $secondMobileLogin = $this->postJson('/api/v1/login', [
+        'username' => $user->username,
+        'password' => 'password',
+    ])->assertOk();
+
+    $secondToken = $secondMobileLogin->json('data.token');
+
+    $this->post('/logout')->assertRedirect(route('login'));
+
+    $this->withToken($secondToken)
         ->postJson('/api/v1/logout')
         ->assertOk();
 
-    expect(DB::table('user_active_sessions')->where('user_id', $user->id)->value('revoked_at'))
-        ->not->toBeNull();
-
-    $this->post('/login', [
-        'login' => $user->username,
-        'password' => 'password',
-    ])->assertRedirect(route('dashboard.index', absolute: false));
-
-    $this->assertDatabaseHas('user_active_sessions', [
-        'user_id' => $user->id,
-        'channel' => 'web',
-        'revoked_at' => null,
-    ]);
-
-    $this->postJson('/api/v1/login', [
-        'username' => $user->username,
-        'password' => 'password',
-    ])->assertStatus(409);
+    $this->assertDatabaseCount('personal_access_tokens', 1);
+    $this->withToken($token)
+        ->getJson('/api/v1/me')
+        ->assertOk();
 });
 
 test('mobile remember controls token lifetime', function () {
