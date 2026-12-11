@@ -10,22 +10,13 @@ use Modules\Security\Models\UserActiveSession;
 
 class SingleDeviceSessionService
 {
-    public function claimWeb(User $user, string $sessionId): bool
+    public function recordWebSession(User $user, string $sessionId): void
     {
-        return DB::transaction(function () use ($user, $sessionId): bool {
+        DB::transaction(function () use ($user, $sessionId): void {
             $lockedUser = User::query()->lockForUpdate()->find($user->id);
 
             if (! $lockedUser || ! $lockedUser->is_active) {
-                return false;
-            }
-
-            $activeSession = UserActiveSession::query()
-                ->where('user_id', $lockedUser->id)
-                ->lockForUpdate()
-                ->first();
-
-            if ($this->isInUse($activeSession)) {
-                return false;
+                return;
             }
 
             UserActiveSession::updateOrCreate(
@@ -38,8 +29,6 @@ class SingleDeviceSessionService
                     'revoked_at' => null,
                 ]
             );
-
-            return true;
         });
     }
 
@@ -49,15 +38,6 @@ class SingleDeviceSessionService
             $lockedUser = User::query()->lockForUpdate()->find($user->id);
 
             if (! $lockedUser || ! $lockedUser->is_active) {
-                return null;
-            }
-
-            $activeSession = UserActiveSession::query()
-                ->where('user_id', $lockedUser->id)
-                ->lockForUpdate()
-                ->first();
-
-            if ($this->isInUse($activeSession)) {
                 return null;
             }
 
@@ -128,44 +108,4 @@ class SingleDeviceSessionService
         });
     }
 
-    public function isCurrentWebSession(User $user, string $sessionId): bool
-    {
-        $activeSession = UserActiveSession::query()->where('user_id', $user->id)->first();
-
-        if (! $activeSession) {
-            return true;
-        }
-
-        return $activeSession->channel === 'web'
-            && $activeSession->session_id === $sessionId
-            && $activeSession->revoked_at === null
-            && ($activeSession->expires_at === null || $activeSession->expires_at->isFuture());
-    }
-
-    public function isCurrentMobileToken(User $user, int $tokenId): bool
-    {
-        $activeSession = UserActiveSession::query()->where('user_id', $user->id)->first();
-
-        if (! $activeSession) {
-            return true;
-        }
-
-        return $activeSession->channel === 'mobile'
-            && (int) $activeSession->token_id === $tokenId
-            && $activeSession->revoked_at === null
-            && ($activeSession->expires_at === null || $activeSession->expires_at->isFuture());
-    }
-
-    private function isInUse(?UserActiveSession $session): bool
-    {
-        if (! $session || $session->revoked_at !== null) {
-            return false;
-        }
-
-        if ($session->expires_at !== null && $session->expires_at->isPast()) {
-            return false;
-        }
-
-        return true;
-    }
 }

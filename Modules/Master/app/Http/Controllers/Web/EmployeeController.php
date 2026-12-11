@@ -11,9 +11,11 @@ use Modules\Master\Http\Requests\UpdateEmployeeRequest;
 use Modules\Master\Contracts\Services\EmployeeServiceInterface;
 use Modules\Master\Contracts\Services\EmploymentStatusServiceInterface;
 use Modules\Master\DTOs\EmployeeData;
+use Modules\Master\DTOs\InitialEmployeePlacementData;
 use Modules\Security\Services\UserService;
 use Modules\Master\Models\Employee;
 use Modules\Master\Models\Department;
+use Modules\Master\Models\Position;
 use Modules\Leave\Contracts\Repositories\LeaveTypeRepositoryInterface;
 use Modules\Leave\Contracts\Repositories\EmployeeLeaveQuotaRepositoryInterface;
 use Modules\Leave\Contracts\Repositories\LeaveRequestRepositoryInterface;
@@ -82,8 +84,21 @@ class EmployeeController extends Controller
         $employee = new Employee();
         $employmentStatuses = $this->employmentStatusService->getAll();
         $users = $this->userService->availableForEmployee();
+        $departments = Department::query()->orderBy('name')->get();
+        $positions = Position::query()->orderBy('name')->get();
+        $attendanceLocations = AttendanceLocation::query()
+            ->active()
+            ->orderBy('name')
+            ->get();
 
-        return view('master::employees.create', compact('employmentStatuses', 'users', 'employee'));
+        return view('master::employees.create', compact(
+            'employmentStatuses',
+            'users',
+            'employee',
+            'departments',
+            'positions',
+            'attendanceLocations'
+        ));
     }
 
     public function store(StoreEmployeeRequest $request)
@@ -94,7 +109,19 @@ class EmployeeController extends Controller
             ? $request->file('photo')->store('employees/photos', 'public')
             : null;
 
-        $this->employeeService->create(EmployeeData::fromArray($validated), $photo);
+        $initialPlacement = filled($validated['department_id'] ?? null)
+            ? InitialEmployeePlacementData::fromArray([
+                ...$validated,
+                'created_by' => $request->user()->id,
+            ])
+            : null;
+
+        $this->employeeService->create(
+            EmployeeData::fromArray($validated),
+            $photo,
+            $initialPlacement,
+            $validated['attendance_location_id'] ?? null
+        );
 
         return redirect()
             ->route('master.employees.index')

@@ -38,6 +38,18 @@ class StoreEmployeeRequest extends FormRequest
             'hire_date' => ['required', 'date'],
             'employment_status_id'  => ['required', 'exists:employment_statuses,id'],
             'is_active' => ['boolean'],
+            'department_id' => ['required', 'integer', 'exists:departments,id'],
+            'position_id' => ['required', 'integer', 'exists:positions,id'],
+            'start_date' => ['required', 'date'],
+            'is_temporary' => ['boolean'],
+            'notes' => ['nullable', 'string'],
+            'attendance_location_id' => [
+                'required',
+                'integer',
+                Rule::exists('attendance_locations', 'id')
+                    ->where('is_active', true)
+                    ->whereNull('deleted_at'),
+            ],
         ];
     }
 }

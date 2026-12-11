@@ -44,15 +44,7 @@ class LoginController extends Controller
 
         $user = $request->user();
 
-        if (! $sessions->claimWeb($user, $request->session()->getId())) {
-            Auth::guard('web')->logout();
-            $request->session()->invalidate();
-            $request->session()->regenerateToken();
-
-            throw ValidationException::withMessages([
-                'login' => 'Akun sedang digunakan di perangkat lain. Logout dari perangkat tersebut terlebih dahulu.',
-            ]);
-        }
+        $sessions->recordWebSession($user, $request->session()->getId());
 
         $user->forceFill(['last_login_at' => now()])->save();
 

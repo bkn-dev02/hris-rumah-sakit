@@ -137,8 +137,8 @@
     @else
     <div class="mt-4 overflow-hidden rounded-2xl border border-[#dfeee1] bg-white shadow-sm">
         <div class="hidden lg:grid lg:grid-cols-12 lg:gap-4 bg-[#1f4d3d] px-6 py-4 text-[#edf5ee] text-xs font-semibold uppercase tracking-wide">
-            <div class="col-span-4"><i class="fa-solid fa-user"></i> Pegawai</div>
-            <div class="col-span-3"><i class="fa-solid fa-building"></i> Divisi</div>
+            <div class="col-span-3"><i class="fa-solid fa-user"></i> Pegawai</div>
+            <div class="col-span-4"><i class="fa-solid fa-building"></i> Divisi</div>
             <div class="col-span-3"><i class="fa-solid fa-clock"></i> Shift</div>
             <div class="col-span-2"><i class="fa-solid fa-business-time"></i> Jam</div>
         </div>
@@ -185,9 +185,8 @@
             <div class="col-span-3"><i class="fa-solid fa-user"></i> Pegawai</div>
             <div class="col-span-2"><i class="fa-solid fa-building"></i> Divisi</div>
             <div class="col-span-2"><i class="fa-solid fa-calendar"></i> Tanggal</div>
-            <div class="col-span-2"><i class="fa-solid fa-clock"></i> Shift</div>
-            <div class="col-span-2"><i class="fa-solid fa-file-lines"></i> Judul</div>
-            <div class="col-span-1 text-center"><i class="fa-solid fa-list-check"></i></div>
+            <div class="col-span-3"><i class="fa-solid fa-file-lines"></i> Judul</div>
+            <div class="col-span-2 text-center"><i class="fa-solid fa-list-check"></i></div>
         </div>
         <div class="divide-y divide-slate-100">
             @forelse($reports as $report)
@@ -204,13 +203,12 @@
                     <p class="text-xs text-gray-500">{{ $position ?? '-' }}</p>
                 </div>
                 <div class="lg:col-span-2 text-sm text-[#2a684f]">{{ $division }}</div>
-                <div class="lg:col-span-2 text-sm text-[#2a684f]">{{ $report->schedule?->date?->format('Y-m-d') ?? '-' }}</div>
-                <div class="lg:col-span-2 text-sm text-[#2a684f]">{{ $shiftLabel }}</div>
-                <div class="lg:col-span-2 text-sm text-[#2a684f]">
+                <div class="lg:col-span-2 text-sm text-[#2a684f]">{{ $report->schedule?->date?->format('Y-m-d') ?? '-' }}{{ $shiftLabel }}</div>
+                <div class="lg:col-span-3 text-sm text-[#2a684f]">
                     <p class="truncate" title="{{ $report->title }}">{{ $report->title }}</p>
                     <p class="text-xs text-gray-400">{{ $report->submitted_at?->format('d M Y, H:i') }}</p>
                 </div>
-                <div class="lg:col-span-1 flex items-center justify-between lg:justify-end gap-2">
+                <div class="lg:col-span-2 flex items-center justify-between lg:justify-end gap-2">
                     <span class="inline-flex items-center rounded-full bg-[#edf5ee] px-2 py-0.5 text-[11px] font-semibold text-[#1f4d3d]">{{ $report->activities_count }} kegiatan</span>
                     <a href="{{ route('dailyreport.admin.show', $report->id) }}" class="inline-flex items-center gap-1 rounded-lg bg-[#1f4d3d] px-3 py-2 text-xs font-medium text-white hover:bg-[#173f34]">
                         <i class="fa-solid fa-eye"></i> Detail

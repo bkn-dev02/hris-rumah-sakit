@@ -35,7 +35,7 @@ class AuthController extends Controller
         $token = $this->sessions->issueMobileToken($user, $request->boolean('remember'));
 
         if (! $token) {
-            return $this->error('Akun sedang digunakan di perangkat lain. Logout dari perangkat tersebut terlebih dahulu.', 409);
+            return $this->error('Akun tidak aktif. Hubungi administrator.', 403);
         }
 
         $user->forceFill(['last_login_at' => now()])->save();

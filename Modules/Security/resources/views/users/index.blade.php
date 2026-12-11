@@ -49,16 +49,15 @@
                 </div>
 
 
-                {{-- Add User --}}
-                <a href="{{ route('security.users.create') }}">
-
-                    <x-shared::button
-                        variant="primary"
-                        icon="fa-solid fa-plus">
-                        Tambah User
-                    </x-shared::button>
-
-                </a>
+                @if(auth()->user()->hasPermission('users.create'))
+                    <a href="{{ route('security.users.create') }}">
+                        <x-shared::button
+                            variant="primary"
+                            icon="fa-solid fa-plus">
+                            Tambah User
+                        </x-shared::button>
+                    </a>
+                @endif
 
             </div>
 

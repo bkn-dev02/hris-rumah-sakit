@@ -14,15 +14,15 @@
     </div>
 
     @php
-        $employee = $report->schedule?->employee;
-        $division = $employee?->currentDepartment()?->name ?? '-';
-        $position = $employee?->currentPosition()?->name ?? '-';
-        $shift = $report->schedule?->shift;
-        $groups = [
-            'activity' => ['label' => 'Kegiatan', 'icon' => 'fa-list-check', 'color' => 'emerald'],
-            'obstacle' => ['label' => 'Kendala', 'icon' => 'fa-triangle-exclamation', 'color' => 'amber'],
-            'plan' => ['label' => 'Rencana', 'icon' => 'fa-forward', 'color' => 'sky'],
-        ];
+    $employee = $report->schedule?->employee;
+    $division = $employee?->currentDepartment()?->name ?? '-';
+    $position = $employee?->currentPosition()?->name ?? '-';
+    $shift = $report->schedule?->shift;
+    $groups = [
+    'activity' => ['label' => 'Kegiatan', 'icon' => 'fa-list-check', 'color' => 'emerald'],
+    'obstacle' => ['label' => 'Kendala', 'icon' => 'fa-triangle-exclamation', 'color' => 'amber'],
+    'plan' => ['label' => 'Rencana', 'icon' => 'fa-forward', 'color' => 'sky'],
+    ];
     @endphp
 
     <div class="mt-6 rounded-2xl border border-[#dfeee1] bg-white p-6 shadow-sm">
@@ -95,14 +95,6 @@
         </div>
     </div>
     @endif
-
-    <div class="mt-6 flex justify-end">
-        <a href="{{ route('dailyreport.admin.index', request()->only(['mode','date','month','year','department_id','q','tab'])) }}">
-            <x-shared::button variant="outline" icon="fa-solid fa-arrow-left">
-                <span>Kembali</span>
-            </x-shared::button>
-        </a>
-    </div>
 
 </div>
 @endsection

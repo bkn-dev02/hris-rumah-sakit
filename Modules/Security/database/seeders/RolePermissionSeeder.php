@@ -14,10 +14,17 @@ class RolePermissionSeeder extends Seeder
         $superAdmin = Role::where('code', 'super-admin')->first();
         $superAdmin?->permissions()->sync(Permission::pluck('id'));
 
-        // Admin cuma dapat izin "view" untuk sementara
+        // Admin mendapat izin melihat data dan menambah user.
         $admin = Role::where('code', 'admin')->first();
-        $viewPermissionIds = Permission::where('code', 'like', '%.view')->pluck('id');
-        $admin?->permissions()->sync($viewPermissionIds);
+        $adminPermissionIds = Permission::where('code', 'like', '%.view')
+            ->orWhere('code', 'users.create')
+            ->pluck('id');
+        $admin?->permissions()->sync($adminPermissionIds);
+
+        $userManagementPermissionIds = Permission::whereIn('code', ['users.view', 'users.create'])
+            ->pluck('id');
+        Role::where('code', 'hrd')->first()?->permissions()
+            ->syncWithoutDetaching($userManagementPermissionIds);
 
         $overtimeView = Permission::where('code', 'overtime.view')->value('id');
         $overtimeApprove = Permission::where('code', 'overtime.approve')->value('id');

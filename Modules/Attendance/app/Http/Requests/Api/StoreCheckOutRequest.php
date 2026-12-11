@@ -20,6 +20,7 @@ class StoreCheckOutRequest extends FormRequest
             'location_id' => ['required', 'integer', 'exists:attendance_locations,id'],
             'attendance_id' => ['nullable', 'integer', 'exists:attendances,id'],
             'note'        => ['nullable', 'string'],
+            'device'      => ['nullable', 'string', 'max:100'],
         ];
     }
 }

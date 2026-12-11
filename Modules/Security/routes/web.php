@@ -32,11 +32,17 @@ Route::middleware(['auth', 'verified'])
             ->controller(UserController::class)
             ->group(function () {
 
-                Route::get('/', 'index')->name('index');
+                Route::get('/', 'index')
+                    ->name('index')
+                    ->middleware('permission:users.view');
 
-                Route::get('/create', 'create')->name('create');
+                Route::get('/create', 'create')
+                    ->name('create')
+                    ->middleware('permission:users.create');
 
-                Route::post('/', 'store')->name('store');
+                Route::post('/', 'store')
+                    ->name('store')
+                    ->middleware('permission:users.create');
 
                 Route::get('/{slug}', 'show')->name('show');
 
