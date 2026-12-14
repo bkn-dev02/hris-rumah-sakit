@@ -44,7 +44,13 @@ interface AttendanceServiceInterface
 
     public function getCheckInTimesForEmployeesToday(array $employeeIds): array;
 
+    public function getCheckInStatusForEmployeesToday(array $employeeIds, ?array $checkInTimes = null): array;
+
+    public function getCheckOutTimesForEmployeesToday(array $employeeIds): array;
+
     public function getAttendanceIdsForEmployeesToday(array $employeeIds): array;
 
     public function getMonthlyPersonalSummary(int $employeeId, int $year, int $month): array;
+
+    public function calculateWorkDuration(?string $checkInAt, ?string $checkOutAt): ?string;
 }

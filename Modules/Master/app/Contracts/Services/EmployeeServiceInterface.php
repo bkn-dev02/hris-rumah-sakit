@@ -32,4 +32,9 @@ interface EmployeeServiceInterface
     public function forceDelete(string $slug): bool;
 
     public function getDepartmentDistribution(): array;
+
+    /**
+     * @return array{total: int, active: int, inactive: int}
+     */
+    public function getEmployeeStatusCounts(): array;
 }
