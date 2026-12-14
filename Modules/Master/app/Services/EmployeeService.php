@@ -58,8 +58,7 @@ class EmployeeService implements EmployeeServiceInterface
         ?string $photo = null,
         ?InitialEmployeePlacementData $initialPlacement = null,
         ?int $attendanceLocationId = null
-    ): Employee
-    {
+    ): Employee {
         return DB::transaction(function () use ($data, $photo, $initialPlacement, $attendanceLocationId) {
             $user = User::query()->lockForUpdate()->findOrFail($data->userId);
             $this->ensureEmployeeProfile($user);
