@@ -5,6 +5,34 @@
 @section('content')
 <div class="max-w-7xl mx-auto px-6 py-8">
 
+    @if (session('role_error'))
+    <div x-data="{ open: true }" x-show="open" x-cloak
+        x-transition.opacity
+        class="fixed inset-0 z-50 flex items-center justify-center bg-[#173f34]/60 p-4 backdrop-blur-sm"
+        @keydown.escape.window="open = false">
+        <div class="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl" @click.outside="open = false">
+
+            <div class="flex items-center gap-3 bg-gradient-to-r from-[#173f34] to-[#2a684f] px-5 py-4">
+                <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/15">
+                    <i class="fas fa-triangle-exclamation text-amber-300"></i>
+                </div>
+                <h3 class="text-base font-semibold text-white">Aksi Tidak Diizinkan</h3>
+            </div>
+
+            <div class="px-5 py-5">
+                <p class="text-sm leading-relaxed text-slate-600">{{ session('role_error') }}</p>
+            </div>
+
+            <div class="flex justify-end border-t border-[#dfeee1] bg-[#f7faf9] px-5 py-3">
+                <button type="button" @click="open = false"
+                    class="rounded-lg bg-[#2a684f] px-5 py-2 text-sm font-medium text-white transition hover:bg-[#173f34]">
+                    Mengerti
+                </button>
+            </div>
+        </div>
+    </div>
+    @endif
+
     <div class="bg-gradient-to-r from-[#173f34] to-[#2a684f] rounded-t-2xl px-6 py-4 flex items-center gap-3 shadow-md">
         <i class="fas fa-triangle-exclamation text-amber-300"></i>
         <h1 class="text-white font-semibold text-lg">SP Candidate</h1>
@@ -74,44 +102,80 @@
                 <span class="w-1.5 h-1.5 rounded-full bg-violet-600"></span>
                 MENUNGGU KEPUTUSAN ANDA <span class="w-1.5 h-1.5 rounded-full bg-violet-600"></span> {{ $needsDecision->count() }}
             </div>
-            <div class="space-y-2 mb-5">
+            <div class="space-y-3 mb-5">
                 @foreach ($needsDecision as $candidate)
-                <div class="border border-violet-100 bg-violet-50/50 rounded-xl p-3">
-                    <a href="{{ route('schedule.sp-candidates.show', $candidate->id) }}" class="flex items-center justify-between mb-2">
-                        <div class="flex items-center gap-3">
-                            <div class="w-9 h-9 rounded-full bg-white flex items-center justify-center text-xs font-semibold text-slate-600 shrink-0">
-                                {{ collect(explode(' ', $candidate->employee->name))->map(fn($w) => $w[0] ?? '')->take(2)->implode('') }}
-                            </div>
-                            <div>
-                                <div class="font-medium text-slate-700 text-sm">{{ $candidate->employee->name }}</div>
-                                <div class="text-xs text-slate-400">
-                                    {{ $candidate->department->name }} · {{ $candidate->date->translatedFormat('d M') }} · Terlambat check-in {{ $candidate->late_checkin_at?->format('H:i') }}
-                                </div>
-                            </div>
+                @php
+                $name = $candidate->employee?->name ?? 'Pegawai (nonaktif)';
+                $initials = collect(explode(' ', $name))->map(fn($w) => $w[0] ?? '')->take(2)->implode('');
+                $position = $candidate->employee?->currentPosition()?->name ?? '-';
+                $department = $candidate->department?->name ?? '-';
+                $shift = $candidate->shift;
+                $shiftLabel = null;
+                if ($shift) {
+                $shiftLabel = strtoupper($shift->name);
+                if ($shift->start_time && $shift->end_time) {
+                $start = \Carbon\Carbon::parse($shift->start_time)->format('H.i');
+                $end = \Carbon\Carbon::parse($shift->end_time)->format('H.i');
+                $shiftLabel .= " ({$start}-{$end})";
+                }
+                }
+                @endphp
+
+                <div class="grid grid-cols-1 items-center gap-3 rounded-xl border border-[#dfeee1] bg-white p-4 shadow-sm transition hover:shadow-md
+                md:grid-cols-[minmax(0,1.2fr)_minmax(0,1.5fr)_auto] md:gap-5">
+
+                    {{-- Kolom 1: avatar + nama + posisi - departemen --}}
+                    <a href="{{ route('schedule.sp-candidates.show', $candidate->id) }}" class="flex min-w-0 items-center gap-3">
+                        <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#173f34] to-[#2a684f] text-sm font-semibold text-white">
+                            {{ $initials }}
+                        </div>
+                        <div class="min-w-0">
+                            <div class="truncate text-sm font-semibold text-[#173f34]">{{ $name }}</div>
+                            <div class="truncate text-xs text-slate-500">{{ $position }} - {{ $department }}</div>
                         </div>
                     </a>
-                    @if (auth()->user()->hasPermission('sp-letters.issue'))
-                    <div class="flex gap-2">
-                        <form method="POST" action="{{ route('schedule.sp-candidates.decide', $candidate->id) }}" class="flex-1">
-                            @csrf
-                            <input type="hidden" name="issue_sp" value="1">
-                            <button class="w-full py-1.5 rounded-lg bg-rose-600 text-white text-xs font-medium hover:bg-rose-700 transition">
-                                Tetap Terbitkan SP
-                            </button>
-                        </form>
-                        <form method="POST" action="{{ route('schedule.sp-candidates.decide', $candidate->id) }}" class="flex-1">
-                            @csrf
-                            <input type="hidden" name="issue_sp" value="0">
-                            <button class="w-full py-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 text-xs font-medium hover:bg-slate-50 transition">
-                                Batalkan
-                            </button>
-                        </form>
+
+                    {{-- Kolom 2: alasan menjadi kandidat SP --}}
+                    <div class="min-w-0 md:border-l md:border-[#dfeee1] md:pl-5">
+                        @if ($candidate->source === 'manual' && $candidate->violation_description)
+                        <p class="line-clamp-2 text-sm text-slate-600">{{ $candidate->violation_description }}</p>
+                        @else
+                        <p class="text-sm text-slate-600">
+                            Terlambat check-in pukul {{ $candidate->late_checkin_at?->format('H:i') ?? '-' }}
+                        </p>
+                        @endif
+                        <p class="mt-0.5 text-xs text-slate-400">
+                            {{ $candidate->date->translatedFormat('d M Y') }}
+                            @if ($shiftLabel) · {{ $shiftLabel }} @endif
+                        </p>
                     </div>
-                    @else
-                    <a href="{{ route('schedule.sp-candidates.show', $candidate->id) }}" class="text-xs text-violet-700 hover:underline">
-                        Lihat detail
-                    </a>
-                    @endif
+
+                    {{-- Kolom 3: aksi --}}
+                    <div class="md:border-l md:border-[#dfeee1] md:pl-5">
+                        @if (auth()->user()->hasPermission('sp-letters.issue'))
+                        <div class="grid grid-cols-2 gap-2 md:w-[17rem]">
+                            <form method="POST" action="{{ route('schedule.sp-candidates.decide', $candidate->id) }}">
+                                @csrf
+                                <input type="hidden" name="issue_sp" value="1">
+                                <button class="h-9 w-full whitespace-nowrap rounded-lg bg-rose-600 px-3 text-xs font-medium text-white transition hover:bg-rose-700">
+                                    Tetap Terbitkan SP
+                                </button>
+                            </form>
+                            <form method="POST" action="{{ route('schedule.sp-candidates.decide', $candidate->id) }}">
+                                @csrf
+                                <input type="hidden" name="issue_sp" value="0">
+                                <button class="h-9 w-full whitespace-nowrap rounded-lg border border-[#2a684f]/30 bg-white px-3 text-xs font-medium text-[#2a684f] transition hover:bg-[#dfeee1]">
+                                    Batalkan
+                                </button>
+                            </form>
+                        </div>
+                        @else
+                        <a href="{{ route('schedule.sp-candidates.show', $candidate->id) }}"
+                            class="whitespace-nowrap text-xs font-medium text-[#2a684f] hover:underline">
+                            Lihat detail
+                        </a>
+                        @endif
+                    </div>
                 </div>
                 @endforeach
             </div>
