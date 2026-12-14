@@ -33,8 +33,5 @@ interface EmployeeServiceInterface
 
     public function getDepartmentDistribution(): array;
 
-    /**
-     * @return array{total: int, active: int, inactive: int}
-     */
     public function getEmployeeStatusCounts(): array;
 }
