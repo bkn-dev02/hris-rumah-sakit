@@ -11,13 +11,16 @@ use Modules\Attendance\Models\Attendance;
 use Modules\Attendance\Models\AttendanceLocation;
 use Modules\Attendance\Models\AttendanceStatus;
 use Modules\Attendance\Models\CheckIn;
+use Modules\Attendance\Models\CheckOut;
 use Modules\DailyReport\Models\DailyReport;
 use Modules\Master\Database\Factories\EmployeeFactory;
 use Modules\Master\Database\Factories\ShiftFactory;
 use Modules\Schedule\Models\Schedule;
 
 beforeEach(function () {
-    $this->seed(AttendanceDatabaseSeeder::class);
+    /** @var \Tests\TestCase $testCase */
+    $testCase = $this;
+    $testCase->seed(AttendanceDatabaseSeeder::class);
 });
 
 function makeAttendanceWindowFixture(string $workDate, string $startTime, string $endTime): array
@@ -48,7 +51,7 @@ function makeAttendanceWindowFixture(string $workDate, string $startTime, string
     ]);
     $checkIn = CheckIn::query()->create([
         'employee_id' => $employee->id,
-        'checked_at' => $workDate.' '.$startTime,
+        'checked_at' => $workDate . ' ' . $startTime,
         'latitude' => $location->latitude,
         'longitude' => $location->longitude,
         'photo' => 'attendance/check-ins/test.jpg',
@@ -204,7 +207,9 @@ it('allows a new check-in after a same-day shift deadline and marks the old atte
 });
 
 it('seeds required automatic status codes without overwriting UI-managed labels', function () {
-    $this->seed(AttendanceDatabaseSeeder::class);
+    /** @var \Tests\TestCase $testCase */
+    $testCase = $this;
+    $testCase->seed(AttendanceDatabaseSeeder::class);
     $forgottenStatus = AttendanceStatus::query()->where('code', 'LUPA_CHECKOUT')->firstOrFail();
     $forgottenStatus->update([
         'name' => 'Belum Checkout',
@@ -212,7 +217,7 @@ it('seeds required automatic status codes without overwriting UI-managed labels'
     ]);
     $forgottenStatus->delete();
 
-    $this->seed(AttendanceDatabaseSeeder::class);
+    $testCase->seed(AttendanceDatabaseSeeder::class);
 
     expect(AttendanceStatus::query()->where('code', 'LUPA_CHECKOUT')->count())->toBe(1)
         ->and(AttendanceStatus::query()->where('code', 'LUPA_CHECKOUT')->value('name'))->toBe('Belum Checkout')
@@ -229,12 +234,135 @@ it('prevents system status codes from being changed or deleted in the status UI'
     $status = AttendanceStatus::query()->where('code', 'LUPA_CHECKOUT')->firstOrFail();
     $statusService = app(AttendanceStatusServiceInterface::class);
 
-    expect(fn () => $statusService->update($status->id, [
+    expect(fn() => $statusService->update($status->id, [
         'code' => 'CHECKOUT_TERLUPA',
         'name' => $status->name,
         'category' => $status->category,
         'determination_type' => $status->determination_type,
         'is_active' => true,
     ]))->toThrow(ValidationException::class)
-        ->and(fn () => $statusService->delete($status->id))->toThrow(ValidationException::class);
+        ->and(fn() => $statusService->delete($status->id))->toThrow(ValidationException::class);
+});
+
+function makeAttendanceDeviceCheckInFixture(): array
+{
+    $employee = EmployeeFactory::new()->create();
+    $shift = ShiftFactory::new()->create([
+        'start_time' => '08:00:00',
+        'end_time' => '16:00:00',
+    ]);
+    $schedule = Schedule::query()->create([
+        'employee_id' => $employee->id,
+        'date' => today()->toDateString(),
+        'type' => 'kerja',
+        'shift_id' => $shift->id,
+        'created_by' => $employee->id,
+    ]);
+    $location = AttendanceLocation::query()->create([
+        'name' => 'Kantor',
+        'latitude' => '-6.2000000',
+        'longitude' => '106.8166667',
+        'radius_meters' => 100,
+        'is_active' => true,
+    ]);
+
+    return compact('employee', 'shift', 'schedule', 'location');
+}
+
+it('stores the submitted device on check-in', function () {
+    Storage::fake('public');
+    $fixture = makeAttendanceDeviceCheckInFixture();
+    Sanctum::actingAs($fixture['employee']->user);
+    $device = 'Samsung SM-A546E (Android 14)';
+
+    $this->post('/api/v1/attendance/check-in', [
+        'latitude' => '-6.2000000',
+        'longitude' => '106.8166667',
+        'photo' => UploadedFile::fake()->create('checkin.jpg', 10, 'image/jpeg'),
+        'location_id' => $fixture['location']->id,
+        'device' => $device,
+    ], ['Accept' => 'application/json'])->assertCreated();
+
+    expect(CheckIn::query()->firstOrFail()->device)->toBe($device);
+});
+
+it('falls back to the User-Agent on check-in when device is omitted', function () {
+    Storage::fake('public');
+    $fixture = makeAttendanceDeviceCheckInFixture();
+    Sanctum::actingAs($fixture['employee']->user);
+    $userAgent = 'Legacy mobile client';
+
+    $this->post('/api/v1/attendance/check-in', [
+        'latitude' => '-6.2000000',
+        'longitude' => '106.8166667',
+        'photo' => UploadedFile::fake()->create('checkin.jpg', 10, 'image/jpeg'),
+        'location_id' => $fixture['location']->id,
+    ], ['Accept' => 'application/json', 'User-Agent' => $userAgent])->assertCreated();
+
+    expect(CheckIn::query()->firstOrFail()->device)->toBe($userAgent);
+});
+
+it('rejects a check-in device longer than 100 characters', function () {
+    Storage::fake('public');
+    $fixture = makeAttendanceDeviceCheckInFixture();
+    Sanctum::actingAs($fixture['employee']->user);
+
+    $this->post('/api/v1/attendance/check-in', [
+        'latitude' => '-6.2000000',
+        'longitude' => '106.8166667',
+        'photo' => UploadedFile::fake()->create('checkin.jpg', 10, 'image/jpeg'),
+        'location_id' => $fixture['location']->id,
+        'device' => str_repeat('d', 101),
+    ], ['Accept' => 'application/json'])->assertUnprocessable();
+
+    expect(CheckIn::query()->count())->toBe(0);
+});
+
+it('stores the submitted device on check-out', function () {
+    Storage::fake('public');
+    $workDate = today()->toDateString();
+    $this->travelTo(Carbon::parse($workDate . ' 12:00:00'));
+    $fixture = makeAttendanceWindowFixture($workDate, '08:00:00', '16:00:00');
+    Sanctum::actingAs($fixture['employee']->user);
+    $device = 'Apple iPhone15,2 (iOS 17.4)';
+    $payload = attendanceWindowCheckoutPayload($fixture);
+    $payload['device'] = $device;
+
+    $this->post('/api/v1/attendance/check-out', $payload, [
+        'Accept' => 'application/json',
+    ])->assertCreated();
+
+    expect(CheckOut::query()->firstOrFail()->device)->toBe($device);
+});
+
+it('falls back to the User-Agent on check-out when device is omitted', function () {
+    Storage::fake('public');
+    $workDate = today()->toDateString();
+    $this->travelTo(Carbon::parse($workDate . ' 12:00:00'));
+    $fixture = makeAttendanceWindowFixture($workDate, '08:00:00', '16:00:00');
+    Sanctum::actingAs($fixture['employee']->user);
+    $userAgent = 'Legacy mobile client';
+
+    $this->post('/api/v1/attendance/check-out', attendanceWindowCheckoutPayload($fixture), [
+        'Accept' => 'application/json',
+        'User-Agent' => $userAgent,
+    ])->assertCreated();
+
+    expect(CheckOut::query()->firstOrFail()->device)->toBe($userAgent);
+});
+
+it('rejects a check-out device longer than 100 characters', function () {
+    Storage::fake('public');
+    $workDate = today()->toDateString();
+    $this->travelTo(Carbon::parse($workDate . ' 12:00:00'));
+    $fixture = makeAttendanceWindowFixture($workDate, '08:00:00', '16:00:00');
+    Sanctum::actingAs($fixture['employee']->user);
+    $payload = attendanceWindowCheckoutPayload($fixture);
+    $payload['device'] = str_repeat('d', 101);
+
+    $this->post('/api/v1/attendance/check-out', $payload, [
+        'Accept' => 'application/json',
+    ])->assertUnprocessable();
+
+    expect(CheckOut::query()->count())->toBe(0);
 });
