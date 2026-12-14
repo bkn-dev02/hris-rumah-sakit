@@ -577,10 +577,10 @@ class AttendanceService implements AttendanceServiceInterface
         return $this->attendanceRepository->getAttendanceIdsForEmployeesToday($employeeIds);
     }
 
-    public function getCheckInStatusForEmployeesToday(array $employeeIds): array
+    public function getCheckInStatusForEmployeesToday(array $employeeIds, ?array $checkInTimes = null): array
     {
         $statuses = $this->attendanceRepository->getCheckInStatusForEmployeesToday($employeeIds);
-        $checkInTimes = $this->attendanceRepository->getCheckInTimesForEmployeesToday($employeeIds);
+        $checkInTimes ??= $this->attendanceRepository->getCheckInTimesForEmployeesToday($employeeIds);
         $shiftStartTimes = $this->attendanceRepository->getShiftStartTimesForEmployeesToday($employeeIds);
 
         $today = Carbon::today()->toDateString();

@@ -37,4 +37,10 @@ interface AttendanceRepositoryInterface
     public function getCheckInTimesForEmployeesToday(array $employeeIds): array;
 
     public function getAttendanceIdsForEmployeesToday(array $employeeIds): array;
+
+    public function getCheckInStatusForEmployeesToday(array $employeeIds): array;
+
+    public function getCheckOutTimesForEmployeesToday(array $employeeIds): array;
+
+    public function getShiftStartTimesForEmployeesToday(array $employeeIds): array;
 }

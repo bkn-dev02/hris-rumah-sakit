@@ -93,7 +93,7 @@ class AttendanceDashboardController extends Controller
             $employees = $employeesQuery->orderByName()->get();
 
             $today = Carbon::today();
-            $employeeIds = $employees->pluck('id')->toArray(); // <- definisikan sekali di awal, biar reuse
+            $employeeIds = $employees->pluck('id')->toArray();
 
             $checkInTimes = $this->attendanceService->getCheckInTimesForEmployeesToday($employeeIds);
             $attendanceIds = $this->attendanceService->getAttendanceIdsForEmployeesToday($employeeIds);
