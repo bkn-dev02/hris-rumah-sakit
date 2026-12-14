@@ -29,4 +29,6 @@ interface EmployeeRepositoryInterface
     public function forceDelete(Employee $employee): bool;
 
     public function getDepartmentDistribution(): array;
+
+    public function getActiveInactiveCounts(): array;
 }
