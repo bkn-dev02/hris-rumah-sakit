@@ -116,6 +116,15 @@ class SpCandidateController extends Controller
             'note' => ['nullable', 'string', 'max:1000'],
         ]);
 
+        $employee = $request->user()->employee;
+
+        if (! $employee) {
+            return back()->with(
+                'role_error',
+                'Aksi ini hanya dapat dilakukan oleh HRD'
+            );
+        }
+
         $this->spCandidateService->decide(
             spCandidateId: $spCandidate,
             issueSp: $validated['issue_sp'],
