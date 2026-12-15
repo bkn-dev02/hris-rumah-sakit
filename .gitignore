@@ -20,6 +20,16 @@
 /storage/pail
 /vendor
 /tests
+/Modules/Shared/tests
+/Modules/Security/tests
+/Modules/Attendance/tests
+/Modules/DailyReport/tests
+/Modules/Dashboard/tests
+/Modules/Leave/tests
+/Modules/Master/tests
+/Modules/Overtime/tests
+/Modules/Salary/tests
+/Modules/Schedule/tests
 Homestead.json
 Homestead.yaml
 Thumbs.db

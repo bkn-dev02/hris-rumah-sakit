@@ -42,6 +42,11 @@ class EmployeeService implements EmployeeServiceInterface
         return $this->employeeRepository->paginate($perPage, $trashed, $departmentIds);
     }
 
+    public function exportList(bool $trashed = false, ?array $departmentIds = null): Collection
+    {
+        return $this->employeeRepository->exportList($trashed, $departmentIds);
+    }
+
     public function findBySlug(string $slug, bool $withTrashed = false): Employee
     {
         $employee = $this->employeeRepository->findBySlug($slug, $withTrashed);

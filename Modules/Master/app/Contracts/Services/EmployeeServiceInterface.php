@@ -14,6 +14,8 @@ interface EmployeeServiceInterface
 
     public function paginate(int $perPage = 10, bool $trashed = false, ?array $departmentIds = null): LengthAwarePaginator;
 
+    public function exportList(bool $trashed = false, ?array $departmentIds = null): Collection;
+
     public function findBySlug(string $slug, bool $withTrashed = false): Employee;
 
     public function create(

@@ -3,6 +3,7 @@
 namespace Modules\Master\Repositories;
 
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Modules\Master\Contracts\Repositories\EmployeeRepositoryInterface;
 use Modules\Master\Models\Employee;
@@ -39,8 +40,18 @@ class EmployeeRepository implements EmployeeRepositoryInterface
 
     public function paginate(int $perPage = 10, bool $trashed = false, ?array $departmentIds = null): LengthAwarePaginator
     {
+        return $this->listQuery($trashed, $departmentIds)->paginate($perPage);
+    }
+
+    public function exportList(bool $trashed = false, ?array $departmentIds = null): Collection
+    {
+        return $this->listQuery($trashed, $departmentIds)->get();
+    }
+
+    protected function listQuery(bool $trashed, ?array $departmentIds): Builder
+    {
         return $this->model
-            ->with(['employmentStatus', 'user', 'placements.position'])
+            ->with(['employmentStatus', 'user', 'placements.position', 'placements.department'])
             ->when($trashed, fn($query) => $query->onlyTrashed())
             ->when($departmentIds !== null, fn($query) => $query->whereHas(
                 'placements',
@@ -48,8 +59,7 @@ class EmployeeRepository implements EmployeeRepositoryInterface
                     ->active()
                     ->whereIn('department_id', $departmentIds)
             ))
-            ->orderByName()
-            ->paginate($perPage);
+            ->orderByName();
     }
 
     public function findBySlug(string $slug, bool $withTrashed = false): ?Employee

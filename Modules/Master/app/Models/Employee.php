@@ -179,9 +179,12 @@ class Employee extends Model
 
     public function scopeOrderByName(Builder $query): Builder
     {
-        return $query->orderBy(
-            User::query()->select('name')->whereColumn('users.id', 'employees.user_id')
-        );
+        return $query
+            ->orderBy(
+                User::query()->select('name')->whereColumn('users.id', 'employees.user_id'),
+                'asc'
+            )
+            ->orderBy('employees.id', 'asc');
     }
 
     public function shiftSchedules(): HasMany

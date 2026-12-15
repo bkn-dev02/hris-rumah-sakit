@@ -22,6 +22,11 @@
                 <h1 class="text-lg font-bold text-[#1f4d3d]">Manajemen Pegawai</h1>
             </div>
             <div class="flex items-center gap-4">
+                <a href="{{ route('master.employees.exportPdf', request()->only(['trashed', 'department_id'])) }}">
+                    <x-shared::button variant="secondary" icon="fa-solid fa-file-pdf">
+                        <span class="text-[#1f4d3d]">Export PDF</span>
+                    </x-shared::button>
+                </a>
                 <a href="{{ route('master.employees.create') }}">
                     <x-shared::button variant="primary" icon="fa-solid fa-plus">
                         <span class="text-[#edf5ee]">Tambah Pegawai</span>
@@ -31,11 +36,11 @@
         </div>
     </div>
 
-    <div class="mb-6">
+    <div class="mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
 
         <div class="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
             <a
-                href="{{ route('master.employees.index') }}"
+                href="{{ route('master.employees.index', array_filter(['department_id' => $selectedDepartmentId ?? null])) }}"
                 class="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all duration-200
                     {{ !request('trashed')
                         ? 'bg-[#1f4d3d] text-white shadow-sm'
@@ -47,7 +52,7 @@
                 Aktif
             </a>
             <a
-                href="{{ route('master.employees.index', ['trashed' => 1]) }}"
+                href="{{ route('master.employees.index', array_filter(['trashed' => 1, 'department_id' => $selectedDepartmentId ?? null])) }}"
                 class="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all duration-200
                     {{ request('trashed')
                         ? 'bg-[#1f4d3d] text-white shadow-sm'
@@ -59,6 +64,36 @@
                 Nonaktif
             </a>
         </div>
+
+        <form method="GET" action="{{ route('master.employees.index') }}" class="flex flex-wrap items-center gap-3">
+            @if(request('trashed'))
+            <input type="hidden" name="trashed" value="1">
+            @endif
+            <label for="filter-department_id" class="text-sm font-medium text-[#1f4d3d]">
+                <i class="fa-solid fa-hospital"></i> Departemen
+            </label>
+            <select
+                id="filter-department_id"
+                name="department_id"
+                class="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#2a684f] focus:outline-none focus:ring-2 focus:ring-[#edf5ee]">
+                <option value="">Semua Departemen</option>
+                @foreach($departments as $department)
+                <option value="{{ $department->id }}" @selected(($selectedDepartmentId ?? null) === $department->id)>
+                    {{ $department->name }}
+                </option>
+                @endforeach
+            </select>
+            <x-shared::button type="submit" variant="primary" icon="fa-solid fa-filter">
+                <span class="text-[#edf5ee]">Filter</span>
+            </x-shared::button>
+            @if(($selectedDepartmentId ?? null) !== null)
+            <a
+                href="{{ route('master.employees.index', array_filter(['trashed' => request('trashed')])) }}"
+                class="text-sm font-medium text-[#1f4d3d] underline hover:text-[#2a684f]">
+                Reset
+            </a>
+            @endif
+        </form>
     </div>
 
     <div class="overflow-hidden rounded-2xl border border-[#dfeee1] bg-white shadow-sm">

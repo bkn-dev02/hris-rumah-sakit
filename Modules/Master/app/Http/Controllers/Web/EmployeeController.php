@@ -3,8 +3,10 @@
 namespace Modules\Master\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Modules\Attendance\Models\AttendanceLocation;
 use Modules\Master\Http\Requests\StoreEmployeeRequest;
 use Modules\Master\Http\Requests\UpdateEmployeeRequest;
@@ -33,17 +35,102 @@ class EmployeeController extends Controller
 
     public function index(Request $request)
     {
+        $selectedDepartmentId = $this->validatedDepartmentFilter($request);
+        $scope = $this->resolveDepartmentScope($request);
+        $departmentIds = $this->resolveListDepartmentIds($scope, $selectedDepartmentId);
+
         $employees = $this->employeeService->paginate(
             10,
             trashed: $request->boolean('trashed'),
-            departmentIds: $this->resolveDepartmentScope($request)
-        );
+            departmentIds: $departmentIds
+        )->appends($request->only(['trashed', 'department_id']));
         $attendanceLocations = AttendanceLocation::query()
             ->active()
             ->orderBy('name')
             ->get();
+        $departments = $this->filterDepartments($scope);
 
-        return view('master::employees.index', compact('employees', 'attendanceLocations'));
+        return view('master::employees.index', compact(
+            'employees',
+            'attendanceLocations',
+            'departments',
+            'selectedDepartmentId'
+        ));
+    }
+
+    public function exportPdf(Request $request)
+    {
+        $selectedDepartmentId = $this->validatedDepartmentFilter($request);
+        $scope = $this->resolveDepartmentScope($request);
+        $departmentIds = $this->resolveListDepartmentIds($scope, $selectedDepartmentId);
+        $trashed = $request->boolean('trashed');
+
+        $employees = $this->employeeService->exportList(
+            trashed: $trashed,
+            departmentIds: $departmentIds
+        );
+
+        $departmentName = 'Semua Departemen';
+        if ($selectedDepartmentId !== null && $departmentIds === [$selectedDepartmentId]) {
+            $departmentName = Department::query()->find($selectedDepartmentId)?->name ?? $departmentName;
+        }
+
+        $pdf = Pdf::loadView('master::employees.export-pdf', [
+            'employees' => $employees,
+            'trashed' => $trashed,
+            'departmentName' => $departmentName,
+            'printedBy' => $request->user()->employee?->name ?? $request->user()->username,
+            'printedAt' => now(),
+        ])->setPaper('a4', 'landscape');
+
+        return $pdf->download($this->buildExportFilename($departmentName, $trashed));
+    }
+
+    protected function validatedDepartmentFilter(Request $request): ?int
+    {
+        $validated = $request->validate([
+            'department_id' => ['nullable', 'integer', 'exists:departments,id'],
+        ], [
+            'department_id.exists' => 'Departemen tidak ditemukan.',
+        ]);
+
+        return isset($validated['department_id']) ? (int) $validated['department_id'] : null;
+    }
+
+    protected function resolveListDepartmentIds(?array $scope, ?int $selectedDepartmentId): ?array
+    {
+        if ($selectedDepartmentId === null) {
+            return $scope;
+        }
+
+        if ($scope === null) {
+            return [$selectedDepartmentId];
+        }
+
+        return in_array($selectedDepartmentId, $scope, true) ? [$selectedDepartmentId] : [0];
+    }
+
+    protected function filterDepartments(?array $scope)
+    {
+        return Department::query()
+            ->when($scope !== null, fn($query) => $query->whereIn('id', $scope))
+            ->orderBy('name', 'asc')
+            ->get(['id', 'name']);
+    }
+
+    protected function buildExportFilename(string $departmentName, bool $trashed): string
+    {
+        $filename = 'daftar-pegawai_' . now()->toDateString();
+
+        if ($departmentName !== 'Semua Departemen') {
+            $filename .= '_' . Str::slug($departmentName);
+        }
+
+        if ($trashed) {
+            $filename .= '_nonaktif';
+        }
+
+        return $filename . '.pdf';
     }
 
     protected function resolveDepartmentScope(Request $request): ?array
