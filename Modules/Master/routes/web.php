@@ -79,6 +79,7 @@ Route::middleware(['auth', 'verified'])
                 Route::get('/', 'index')->name('index')->middleware('permission:employees.view');
                 Route::get('/create', 'create')->name('create')->middleware('permission:employees.create');
                 Route::post('/', 'store')->name('store')->middleware('permission:employees.create');
+                Route::get('/export-pdf', 'exportPdf')->name('exportPdf')->middleware('permission:employees.view');
                 Route::get('/{employee}', 'show')->name('show')->middleware('permission:employees.view');
                 Route::get('/{employee}/edit', 'edit')->name('edit')->middleware('permission:employees.update');
                 Route::put('/{employee}', 'update')->name('update')->middleware('permission:employees.update');

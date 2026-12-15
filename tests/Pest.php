@@ -30,6 +30,10 @@ pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
     ->in(__DIR__.'/../Modules/Salary/tests/Feature');
 
+pest()->extend(TestCase::class)
+    ->use(RefreshDatabase::class)
+    ->in(__DIR__.'/../Modules/Master/tests/Feature');
+
 /*
 |--------------------------------------------------------------------------
 | Expectations
