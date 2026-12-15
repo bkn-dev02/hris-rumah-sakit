@@ -16,3 +16,21 @@ Schedule::call(fn () => app(AttendanceServiceInterface::class)
     ->everyMinute()
     ->name('attendance:flag-forgotten-checkouts')
     ->withoutOverlapping(5);
+
+Schedule::call(fn () => app(AttendanceServiceInterface::class)
+    ->flagAbsentEmployees(now()->toDateString(), null, '11:59'))
+    ->dailyAt('11:59')
+    ->name('attendance:flag-absent-1159')
+    ->withoutOverlapping(5);
+
+Schedule::call(fn () => app(AttendanceServiceInterface::class)
+    ->flagAbsentEmployees(now()->toDateString(), '11:59', '17:59'))
+    ->dailyAt('17:59')
+    ->name('attendance:flag-absent-1759')
+    ->withoutOverlapping(5);
+
+Schedule::call(fn () => app(AttendanceServiceInterface::class)
+    ->flagAbsentEmployees(now()->toDateString(), '17:59', null))
+    ->dailyAt('23:59')
+    ->name('attendance:flag-absent-2359')
+    ->withoutOverlapping(5);

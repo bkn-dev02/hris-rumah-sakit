@@ -125,6 +125,7 @@ class DashboardController extends Controller
         $present = Attendance::query()
             ->whereIn('employee_id', $employeeIds)
             ->whereDate('work_date', $today)
+            ->whereDoesntHave('status', fn($query) => $query->where('code', 'ABSEN'))
             ->count();
         $onLeave = AttendanceExceptionRequest::query()
             ->whereIn('employee_id', $employeeIds)

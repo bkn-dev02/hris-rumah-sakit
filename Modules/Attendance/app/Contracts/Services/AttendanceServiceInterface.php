@@ -26,6 +26,8 @@ interface AttendanceServiceInterface
 
     public function flagForgottenCheckouts(string $beforeDate): int;
 
+    public function flagAbsentEmployees(string $date, ?string $windowStart = null, ?string $windowEnd = null): int;
+
     public function todaySummary(): array;
 
     public function recentToday(int $limit = 10): Collection;

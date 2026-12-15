@@ -5,6 +5,7 @@ namespace Modules\Attendance\Services;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Modules\Attendance\Contracts\Repositories\AttendanceCorrectionRepositoryInterface;
 use Modules\Attendance\Contracts\Repositories\AttendanceExceptionRequestRepositoryInterface;
@@ -21,7 +22,9 @@ use Modules\Schedule\Contracts\Services\SpCandidateServiceInterface;
 use Illuminate\Support\Facades\Log;
 use Modules\Schedule\Contracts\Services\ScheduleServiceInterface;
 use Modules\Schedule\Models\Schedule;
+use Modules\Attendance\Models\AttendanceExceptionRequest;
 use Modules\Attendance\Models\CheckIn;
+use Modules\Leave\Models\Holiday;
 use Modules\Master\Models\Shift;
 
 class AttendanceService implements AttendanceServiceInterface
@@ -235,6 +238,7 @@ class AttendanceService implements AttendanceServiceInterface
     {
         [$badgeLabel, $badgeColor] = match (true) {
             $attendance->status?->code === 'CUTI' => [$attendance->status->name, 'sky'],
+            $attendance->status?->code === 'ABSEN' => [$attendance->status->name, 'rose'],
             is_null($attendance->check_out_id) => ['Belum Check Out', 'amber'],
             is_null($attendance->attendance_status_id) => ['Perlu Review', 'slate'],
             $attendance->status->code === 'TERLAMBAT' => [$attendance->status->name, 'rose'],
@@ -353,6 +357,72 @@ class AttendanceService implements AttendanceServiceInterface
             if ($this->markForgottenCheckout($attendance)) {
                 $flagged++;
             }
+        }
+
+        return $flagged;
+    }
+
+    public function flagAbsentEmployees(string $date, ?string $windowStart = null, ?string $windowEnd = null): int
+    {
+        if (Holiday::query()->whereDate('date', $date)->exists()) {
+            return 0;
+        }
+
+        $absentStatus = $this->statusRepository->findByCode('ABSEN');
+
+        if (! $absentStatus) {
+            throw new AttendanceException('Status ABSEN belum tersedia. Jalankan seeder Attendance.');
+        }
+
+        $approvedEmployeeIds = AttendanceExceptionRequest::query()
+            ->whereDate('work_date', $date)
+            ->approved()
+            ->pluck('employee_id');
+
+        $emergencyEmployeeIds = CheckIn::query()
+            ->whereDate('checked_at', $date)
+            ->where('type', 'emergency')
+            ->whereIn('emergency_status', ['pending', 'approved'])
+            ->pluck('employee_id');
+
+        // Only today's schedules are evaluated, so yesterday's cross-midnight shifts stay untouched.
+        $schedules = Schedule::query()
+            ->whereDate('date', $date)
+            ->where('type', 'kerja')
+            ->whereNotNull('shift_id')
+            ->whereHas('shift', function ($query) use ($windowStart, $windowEnd) {
+                $query->when($windowStart, fn($q) => $q->whereTime('start_time', '>=', $windowStart))
+                    ->when($windowEnd, fn($q) => $q->whereTime('start_time', '<', $windowEnd));
+            })
+            ->whereHas('employee', fn($query) => $query->where('is_active', true))
+            ->whereDoesntHave('employee.attendances', fn($query) => $query->whereDate('work_date', $date))
+            ->when($approvedEmployeeIds->isNotEmpty(), fn($query) => $query->whereNotIn('employee_id', $approvedEmployeeIds))
+            ->when($emergencyEmployeeIds->isNotEmpty(), fn($query) => $query->whereNotIn('employee_id', $emergencyEmployeeIds))
+            ->get();
+
+        $flagged = 0;
+
+        foreach ($schedules as $schedule) {
+            try {
+                $this->attendanceRepository->create([
+                    'employee_id' => $schedule->employee_id,
+                    'work_date' => $date,
+                    'shift_id' => $schedule->shift_id,
+                    'attendance_status_id' => $absentStatus->id,
+                    'determination_type' => 'auto',
+                    'source' => 'system',
+                ]);
+                $flagged++;
+            } catch (UniqueConstraintViolationException) {
+                continue;
+            }
+        }
+
+        if ($flagged > 0) {
+            Cache::forget("attendance:summary:{$date}");
+            Cache::forget("attendance_summary:{$date}");
+            Cache::forget("attendance:recent:{$date}:10");
+            Cache::forget("attendance:recent:{$date}:50");
         }
 
         return $flagged;
@@ -520,7 +590,8 @@ class AttendanceService implements AttendanceServiceInterface
             return null;
         }
 
-        $canCheckOut = !$attendance->hasCheckedOut()
+        $canCheckOut = $attendance->hasCheckedIn()
+            && !$attendance->hasCheckedOut()
             && now()->lessThanOrEqualTo($this->checkoutDeadline($attendance));
 
         return [
@@ -669,6 +740,7 @@ class AttendanceService implements AttendanceServiceInterface
 
             match (true) {
                 $code === 'CUTI' => $counts['cuti']++,
+                $code === 'ABSEN' => $counts['absen']++,
                 $code === 'TERLAMBAT' => $counts['terlambat']++,
                 default => $counts['hadir']++,
             };
