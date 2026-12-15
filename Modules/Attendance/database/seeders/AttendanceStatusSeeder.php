@@ -18,6 +18,13 @@ class AttendanceStatusSeeder extends Seeder
                 'is_active' => true,
             ],
             [
+                'code' => 'ABSEN',
+                'name' => 'Absen',
+                'category' => 'exception',
+                'determination_type' => 'auto',
+                'is_active' => true,
+            ],
+            [
                 'code' => 'TERLAMBAT',
                 'name' => 'Terlambat',
                 'category' => 'exception',

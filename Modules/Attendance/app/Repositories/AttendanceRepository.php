@@ -107,7 +107,7 @@ class AttendanceRepository implements AttendanceRepositoryInterface
             ->with(['shift', 'checkIn', 'checkOut', 'status'])
             ->where('employee_id', $employeeId)
             ->whereNull('check_out_id')
-            ->whereDoesntHave('status', fn($query) => $query->where('code', 'LUPA_CHECKOUT'))
+            ->whereDoesntHave('status', fn($query) => $query->whereIn('code', ['LUPA_CHECKOUT', 'ABSEN']))
             ->when($attendanceId, fn($query, $value) => $query->whereKey($value))
             ->orderByDesc('work_date');
 
@@ -122,6 +122,7 @@ class AttendanceRepository implements AttendanceRepositoryInterface
     {
         return $this->model
             ->whereDate('work_date', $date)
+            ->whereNotNull('check_in_id')
             ->count();
     }
 

@@ -73,6 +73,7 @@ class AttendanceExport implements FromQuery, ShouldAutoSize, WithCustomStartCell
         );
         $statusLabel = match (true) {
             $attendance->status?->code === 'CUTI' => $attendance->status->name,
+            $attendance->status?->code === 'ABSEN' => $attendance->status->name,
             is_null($attendance->check_out_id) => 'Belum Check Out',
             is_null($attendance->attendance_status_id) => 'Perlu Review',
             default => $attendance->status?->name ?? '-',
