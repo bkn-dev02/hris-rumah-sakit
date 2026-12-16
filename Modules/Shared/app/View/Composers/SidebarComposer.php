@@ -20,6 +20,7 @@ class SidebarComposer
         $canViewDailyReports = request()->user()?->hasPermission('daily-reports.view') ?? false;
         $canViewOvertime = request()->user()?->hasPermission('overtime.view') ?? false;
         $canViewSalary = request()->user()?->hasPermission('salary.view') ?? false;
+        $canViewIjin = (bool) array_intersect($roleCodes, ['hrd', 'admin', 'super-admin']);
 
         $menus = [
             [
@@ -114,7 +115,7 @@ class SidebarComposer
                 'label' => 'Jadwal & SP',
                 'icon' => 'fa-solid fa-calendar-week',
                 'route' => 'schedule.index',
-                'active' => ['schedule.index', 'schedule.sp-candidates.*'],
+                'active' => ['schedule.index', 'schedule.sp-candidates.*', 'schedule.ijin.*', 'schedule.tukar-shift.*'],
                 'children' => [
                     [
                         'label' => 'Jadwal Mingguan',
@@ -136,6 +137,18 @@ class SidebarComposer
                         'route' => 'schedule.monthly-grid.index',
                         'active' => ['schedule.monthly-grid.*'],
                         'permission' => 'schedule.view',
+                    ],
+                    [
+                        'label' => 'Ijin / Tukar Jadwal',
+                        'icon' => 'fa-solid fa-arrow-right-arrow-left',
+                        'route' => 'schedule.ijin.index',
+                        'active' => ['schedule.ijin.*'],
+                    ],
+                    [
+                        'label' => 'Tukar Shift',
+                        'icon' => 'fa-solid fa-repeat',
+                        'route' => 'schedule.tukar-shift.index',
+                        'active' => ['schedule.tukar-shift.*'],
                     ],
                 ],
             ],
@@ -214,35 +227,57 @@ class SidebarComposer
                         'active' => ['security.login-histories.*'],
                         'permission' => 'login-histories.view',
                     ],
+                    [
+                        'label' => 'Log Activity',
+                        'icon' => 'fa-solid fa-list-check',
+                        'route' => 'security.activity-logs.index',
+                        'active' => ['security.activity-logs.*'],
+                        'permission' => 'activity-logs.view',
+                    ],
                 ],
             ],
         ];
 
         if (! $canViewMaster) {
             $menus = collect($menus)
-                ->reject(fn($menu) => $menu['label'] === 'Data Masters')
+                ->reject(fn ($menu) => $menu['label'] === 'Data Masters')
                 ->values()
                 ->all();
         }
 
         if (! $canViewDailyReports) {
             $menus = collect($menus)
-                ->reject(fn($menu) => $menu['label'] === 'Laporan Pegawai')
+                ->reject(fn ($menu) => $menu['label'] === 'Laporan Pegawai')
                 ->values()
                 ->all();
         }
 
         if (! $canViewOvertime) {
             $menus = collect($menus)
-                ->reject(fn($menu) => $menu['label'] === 'Manajemen Lembur')
+                ->reject(fn ($menu) => $menu['label'] === 'Manajemen Lembur')
                 ->values()
                 ->all();
         }
 
         if (! $canViewSalary) {
             $menus = collect($menus)
-                ->reject(fn($menu) => $menu['label'] === 'Manajemen Gaji')
+                ->reject(fn ($menu) => $menu['label'] === 'Manajemen Gaji')
                 ->values()
+                ->all();
+        }
+
+        if (! $canViewIjin) {
+            $menus = collect($menus)
+                ->map(function ($menu) {
+                    if ($menu['label'] === 'Jadwal & SP') {
+                        $menu['children'] = collect($menu['children'])
+                            ->reject(fn ($child) => in_array($child['label'], ['Ijin / Tukar Jadwal', 'Tukar Shift'], true))
+                            ->values()
+                            ->all();
+                    }
+
+                    return $menu;
+                })
                 ->all();
         }
 
@@ -251,7 +286,7 @@ class SidebarComposer
                 ->map(function ($menu) {
                     if ($menu['label'] === 'Data Masters') {
                         $menu['children'] = collect($menu['children'])
-                            ->reject(fn($child) => in_array($child['label'], [
+                            ->reject(fn ($child) => in_array($child['label'], [
                                 'Manajemen Department',
                                 'Manajemen Position',
                                 'Status Kepegawaian',
@@ -262,7 +297,7 @@ class SidebarComposer
 
                     if ($menu['label'] === 'Attendance') {
                         $menu['children'] = collect($menu['children'])
-                            ->reject(fn($child) => in_array($child['label'], [
+                            ->reject(fn ($child) => in_array($child['label'], [
                                 'Lokasi Absensi',
                                 'Pengajuan',
                                 'Status Kehadiran',
@@ -273,7 +308,7 @@ class SidebarComposer
 
                     if ($menu['label'] === 'Manajemen Cuti') {
                         $menu['children'] = collect($menu['children'])
-                            ->reject(fn($child) => $child['label'] === 'Jenis Cuti')
+                            ->reject(fn ($child) => $child['label'] === 'Jenis Cuti')
                             ->values()
                             ->all();
                     }
@@ -355,7 +390,7 @@ class SidebarComposer
             }
 
             $patterns = collect($menu['children'])
-                ->flatMap(fn($child) => $child['active'])
+                ->flatMap(fn ($child) => $child['active'])
                 ->all();
 
             return request()->routeIs(...$patterns);

@@ -7,12 +7,16 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Modules\Master\Models\Department;
 use Modules\Master\Models\Employee;
+use Modules\Schedule\Contracts\Services\IjinServiceInterface;
 use Modules\Schedule\Contracts\Services\ScheduleServiceInterface;
+use Modules\Schedule\Contracts\Services\ShiftSwapServiceInterface;
 
 class MonthlyGridController extends Controller
 {
     public function __construct(
-        protected ScheduleServiceInterface $scheduleService
+        protected ScheduleServiceInterface $scheduleService,
+        protected IjinServiceInterface $ijinService,
+        protected ShiftSwapServiceInterface $shiftSwapService,
     ) {}
 
     public function index(Request $request)
@@ -33,7 +37,7 @@ class MonthlyGridController extends Controller
         } else {
             $ownDepartment = $actor->employee?->currentDepartment();
 
-            if (!$ownDepartment) {
+            if (! $ownDepartment) {
                 abort(403, 'Akun Anda tidak terhubung ke departemen manapun.');
             }
 
@@ -99,14 +103,17 @@ class MonthlyGridController extends Controller
             'monthDate',
             'scheduleMap',
             'personalSchedule'
-        ));
+        ) + [
+            'scheduleChangeNotifications' => $this->ijinService->unreadNotificationsFor($actor->id),
+            'pendingHrdSwaps' => $this->shiftSwapService->pendingHrdSwapsForReminder($actor),
+        ]);
     }
 
     public function personal(Request $request)
     {
         $employee = $request->user()->employee;
 
-        if (!$employee) {
+        if (! $employee) {
             abort(403, 'Akun Anda tidak terhubung dengan data pegawai.');
         }
 
@@ -117,6 +124,13 @@ class MonthlyGridController extends Controller
         $endDate = $monthDate->copy()->endOfMonth();
         $schedule = $this->scheduleService->getEmployeeSchedule($employee->id, $startDate, $endDate);
 
-        return view('schedule::monthly-grid.personal', compact('employee', 'monthDate', 'schedule'));
+        return view('schedule::monthly-grid.personal', [
+            'employee' => $employee,
+            'monthDate' => $monthDate,
+            'schedule' => $schedule,
+            'ijinRequests' => $this->ijinService->myRequests($employee->id),
+            'scheduleChangeNotifications' => $this->ijinService->unreadNotificationsFor($request->user()->id),
+            'pendingHrdSwaps' => $this->shiftSwapService->pendingHrdSwapsForReminder($request->user()),
+        ]);
     }
 }

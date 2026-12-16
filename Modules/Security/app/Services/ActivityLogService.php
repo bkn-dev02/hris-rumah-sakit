@@ -19,6 +19,21 @@ class ActivityLogService implements ActivityLogServiceInterface
         return $this->activityLogRepository->paginate($perPage, $filters);
     }
 
+    public function all(array $filters = []): Collection
+    {
+        return $this->activityLogRepository->all($filters);
+    }
+
+    public function latest(int $limit = 10): Collection
+    {
+        return $this->activityLogRepository->latest($limit);
+    }
+
+    public function logNames(): array
+    {
+        return $this->activityLogRepository->logNames();
+    }
+
     public function historyFor(Model $subject): Collection
     {
         return $this->activityLogRepository->historyForSubject(get_class($subject), $subject->getKey());

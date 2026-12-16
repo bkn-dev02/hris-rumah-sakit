@@ -233,4 +233,6 @@
     }
 </script>
 @endpush
+@include('schedule::partials.change-notification-modal')
+@include('schedule::partials.hrd-swap-pending-modal')
 @endsection

@@ -9,5 +9,11 @@ interface ActivityLogRepositoryInterface
 {
     public function paginate(int $perPage = 15, array $filters = []): LengthAwarePaginator;
 
+    public function all(array $filters = []): Collection;
+
+    public function latest(int $limit = 10): Collection;
+
+    public function logNames(): array;
+
     public function historyForSubject(string $subjectType, int $subjectId): Collection;
 }
