@@ -4,6 +4,7 @@ use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 use Modules\Attendance\Contracts\Services\AttendanceServiceInterface;
+use Modules\Schedule\Contracts\Services\ShiftSwapServiceInterface;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
@@ -33,4 +34,9 @@ Schedule::call(fn () => app(AttendanceServiceInterface::class)
     ->flagAbsentEmployees(now()->toDateString(), '17:59', null))
     ->dailyAt('23:59')
     ->name('attendance:flag-absent-2359')
+    ->withoutOverlapping(5);
+
+Schedule::call(fn () => app(ShiftSwapServiceInterface::class)->expirePendingPeer())
+    ->dailyAt('00:01')
+    ->name('shift-swap:expire-pending')
     ->withoutOverlapping(5);

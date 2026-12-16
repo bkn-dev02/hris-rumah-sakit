@@ -1,12 +1,13 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Modules\Security\Http\Controllers\Web\ActivityLogController;
+use Modules\Security\Http\Controllers\Web\LoginHistoryController;
+use Modules\Security\Http\Controllers\Web\PermissionController;
+use Modules\Security\Http\Controllers\Web\ProfileController;
+use Modules\Security\Http\Controllers\Web\RoleController;
 use Modules\Security\Http\Controllers\Web\SecurityController;
 use Modules\Security\Http\Controllers\Web\UserController;
-use Modules\Security\Http\Controllers\Web\RoleController;
-use Modules\Security\Http\Controllers\Web\PermissionController;
-use Modules\Security\Http\Controllers\Web\LoginHistoryController;
-use Modules\Security\Http\Controllers\Web\ProfileController;
 
 Route::middleware(['auth', 'verified'])
     ->prefix('profile')
@@ -89,4 +90,8 @@ Route::middleware(['auth', 'verified'])
         Route::get('/login-histories', [LoginHistoryController::class, 'index'])
             ->name('login-histories.index')
             ->middleware('permission:login-histories.view');
+
+        Route::get('/activity-logs', [ActivityLogController::class, 'index'])
+            ->name('activity-logs.index')
+            ->middleware('permission:activity-logs.view');
     });

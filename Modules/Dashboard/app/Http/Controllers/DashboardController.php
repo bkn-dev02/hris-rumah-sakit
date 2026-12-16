@@ -9,16 +9,19 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Modules\Attendance\Contracts\Services\AttendanceServiceInterface;
 use Modules\Attendance\Models\Attendance;
-use Modules\Master\Contracts\Services\EmployeeServiceInterface;
-use Modules\Master\Models\Employee;
-use Modules\Leave\Models\LeaveRequest;
-use Modules\Attendance\Models\CheckIn;
 use Modules\Attendance\Models\AttendanceExceptionRequest;
-use Modules\Schedule\Models\SpCandidate;
+use Modules\Attendance\Models\CheckIn;
+use Modules\Dashboard\Exceptions\EmployeeNotLinkedException;
+use Modules\Leave\Models\LeaveRequest;
+use Modules\Master\Contracts\Services\EmployeeServiceInterface;
 use Modules\Master\Models\Department;
+use Modules\Master\Models\Employee;
 use Modules\Master\Models\Shift;
 use Modules\Schedule\Contracts\Services\ScheduleServiceInterface;
-use Modules\Dashboard\Exceptions\EmployeeNotLinkedException;
+use Modules\Schedule\Models\SpCandidate;
+use Modules\Security\Contracts\Services\ActivityLogServiceInterface;
+use Modules\Security\Models\ActivityLog;
+use Modules\Security\Models\User;
 
 class DashboardController extends Controller
 {
@@ -80,11 +83,11 @@ class DashboardController extends Controller
                 );
             }
 
-            throw new EmployeeNotLinkedException();
+            throw new EmployeeNotLinkedException;
         }
 
         return view('dashboard::home', [
-            'sections'     => $sections,
+            'sections' => $sections,
             'sectionViews' => self::SECTION_VIEWS,
         ]);
     }
@@ -98,14 +101,14 @@ class DashboardController extends Controller
         $tomorrow = Carbon::tomorrow();
 
         return [
-            'employee'      => $employee,
-            'attendance'    => $this->attendanceService->todayForDisplay($employee->id),
-            'monthlyStats'  => $this->attendanceService->getMonthlyPersonalSummary(
+            'employee' => $employee,
+            'attendance' => $this->attendanceService->todayForDisplay($employee->id),
+            'monthlyStats' => $this->attendanceService->getMonthlyPersonalSummary(
                 $employee->id,
                 $today->year,
                 $today->month
             ),
-            'todayShift'    => $this->resolveShiftInfo($employee->id, $today),
+            'todayShift' => $this->resolveShiftInfo($employee->id, $today),
             'tomorrowShift' => $this->resolveShiftInfo($employee->id, $tomorrow),
         ];
     }
@@ -125,7 +128,7 @@ class DashboardController extends Controller
         $present = Attendance::query()
             ->whereIn('employee_id', $employeeIds)
             ->whereDate('work_date', $today)
-            ->whereDoesntHave('status', fn($query) => $query->where('code', 'ABSEN'))
+            ->whereDoesntHave('status', fn ($query) => $query->where('code', 'ABSEN'))
             ->count();
         $onLeave = AttendanceExceptionRequest::query()
             ->whereIn('employee_id', $employeeIds)
@@ -142,33 +145,33 @@ class DashboardController extends Controller
         ];
 
         $stats = [
-            'total'    => (int) ($summary['total'] ?? 0),
-            'aktif'    => (int) ($summary['aktif'] ?? 0),
+            'total' => (int) ($summary['total'] ?? 0),
+            'aktif' => (int) ($summary['aktif'] ?? 0),
             'nonaktif' => (int) ($summary['nonaktif'] ?? 0),
-            'present'  => (int) ($summary['present'] ?? 0),
-            'late'     => (int) ($this->lateTodayCount($employeeIds) ?? 0),
-            'absent'   => (int) ($summary['absent'] ?? 0),
-            'leave'    => (int) ($summary['on_leave'] ?? 0),
+            'present' => (int) ($summary['present'] ?? 0),
+            'late' => (int) ($this->lateTodayCount($employeeIds) ?? 0),
+            'absent' => (int) ($summary['absent'] ?? 0),
+            'leave' => (int) ($summary['on_leave'] ?? 0),
         ];
 
         $stats['present_pct'] = $stats['total'] > 0 ? round(($stats['present'] / $stats['total']) * 100) : 0;
-        $stats['late_pct']    = $stats['present'] > 0 ? round(($stats['late'] / $stats['present']) * 100) : 0;
-        $stats['absent_pct']  = $stats['total'] > 0 ? round(($stats['absent'] / $stats['total']) * 100) : 0;
+        $stats['late_pct'] = $stats['present'] > 0 ? round(($stats['late'] / $stats['present']) * 100) : 0;
+        $stats['absent_pct'] = $stats['total'] > 0 ? round(($stats['absent'] / $stats['total']) * 100) : 0;
 
         return [
-            'stats'                   => $stats,
-            'chartData'               => $this->buildChartData($employeeIds, $scope['is_global']),
-            'departmentDistribution'  => $scope['show_distribution']
+            'stats' => $stats,
+            'chartData' => $this->buildChartData($employeeIds, $scope['is_global']),
+            'departmentDistribution' => $scope['show_distribution']
                 ? $this->buildDepartmentDistribution($employeeIds)
                 : [],
             'showDepartmentDistribution' => $scope['show_distribution'],
-            'recentActivities'        => $this->buildRecentActivities($employeeIds, $activityLimit),
-            'quickAccessMenus'        => $this->buildQuickAccessMenus(),
-            'pendingLeaveCount'       => LeaveRequest::query()
+            'recentActivities' => $this->buildRecentActivities($activityLimit),
+            'quickAccessMenus' => $this->buildQuickAccessMenus(),
+            'pendingLeaveCount' => LeaveRequest::query()
                 ->whereIn('employee_id', $employeeIds)
                 ->where('status', 'pending')
                 ->count(),
-            'pendingEmergencyCount'   => CheckIn::query()
+            'pendingEmergencyCount' => CheckIn::query()
                 ->whereIn('employee_id', $employeeIds)
                 ->where('type', 'emergency')
                 ->where('emergency_status', 'pending')
@@ -177,7 +180,7 @@ class DashboardController extends Controller
                 ->whereIn('employee_id', $employeeIds)
                 ->whereIn('status', ['candidate', 'pending_decision'])
                 ->count(),
-            'departmentScope'         => $scope['department'],
+            'departmentScope' => $scope['department'],
         ];
     }
 
@@ -196,7 +199,7 @@ class DashboardController extends Controller
 
         $department = $request->user()->employee?->currentDepartment();
 
-        if (!$department) {
+        if (! $department) {
             return [
                 'employee_ids' => [],
                 'show_distribution' => false,
@@ -207,7 +210,7 @@ class DashboardController extends Controller
 
         $departmentIds = $this->descendantDepartmentIds($department);
         $employeeIds = Employee::withTrashed()
-            ->whereHas('placements', fn($query) => $query
+            ->whereHas('placements', fn ($query) => $query
                 ->active()
                 ->whereIn('department_id', $departmentIds))
             ->pluck('id')
@@ -228,7 +231,7 @@ class DashboardController extends Controller
 
         while ($children) {
             $children = array_values(array_diff($children, $ids));
-            if (!$children) {
+            if (! $children) {
                 break;
             }
 
@@ -248,11 +251,11 @@ class DashboardController extends Controller
         $total = $employees->count();
 
         return $employees
-            ->groupBy(fn($employee) => $employee->currentDepartment()?->name ?? 'Belum Ditempatkan')
-            ->map(fn($group, $name) => [
+            ->groupBy(fn ($employee) => $employee->currentDepartment()?->name ?? 'Belum Ditempatkan')
+            ->map(fn ($group, $name) => [
                 'name' => $name,
                 'total' => $group->count(),
-                'percent' => $total > 0 ? round(($group->count() / $total) * 100) . '%' : '0%',
+                'percent' => $total > 0 ? round(($group->count() / $total) * 100).'%' : '0%',
             ])
             ->sortByDesc('total')
             ->values()
@@ -264,22 +267,22 @@ class DashboardController extends Controller
         $resolved = app(ScheduleServiceInterface::class)
             ->resolveEffectiveShift($employeeId, $date->copy());
 
-        if (!empty($resolved['is_libur']) || !$resolved['shift_id']) {
+        if (! empty($resolved['is_libur']) || ! $resolved['shift_id']) {
             return [
-                'is_libur'   => (bool) ($resolved['is_libur'] ?? false),
-                'name'       => null,
+                'is_libur' => (bool) ($resolved['is_libur'] ?? false),
+                'name' => null,
                 'start_time' => null,
-                'end_time'   => null,
+                'end_time' => null,
             ];
         }
 
         $shift = Shift::find($resolved['shift_id']);
 
         return [
-            'is_libur'   => false,
-            'name'       => $shift?->name,
+            'is_libur' => false,
+            'name' => $shift?->name,
             'start_time' => $shift?->start_time ? Carbon::parse($shift->start_time)->format('H:i') : null,
-            'end_time'   => $shift?->end_time ? Carbon::parse($shift->end_time)->format('H:i') : null,
+            'end_time' => $shift?->end_time ? Carbon::parse($shift->end_time)->format('H:i') : null,
         ];
     }
 
@@ -312,10 +315,10 @@ class DashboardController extends Controller
             $maxCount = max($maxCount, $count);
         }
 
-        $hasRealData = collect($days)->contains(fn($item) => (int) $item['value'] > 0);
+        $hasRealData = collect($days)->contains(fn ($item) => (int) $item['value'] > 0);
 
         if (! $hasRealData) {
-            return $isGlobal ? $base : collect($days)->map(fn($item) => [
+            return $isGlobal ? $base : collect($days)->map(fn ($item) => [
                 'day' => $item['day'],
                 'height' => '18%',
                 'value' => '0',
@@ -329,7 +332,7 @@ class DashboardController extends Controller
 
             $realChart[] = [
                 'day' => $item['day'],
-                'height' => $height . '%',
+                'height' => $height.'%',
                 'value' => number_format($value),
             ];
         }
@@ -343,113 +346,44 @@ class DashboardController extends Controller
             ->whereIn('employee_id', $employeeIds)
             ->whereDate('work_date', today())
             ->whereNotNull('attendance_status_id')
-            ->whereHas('status', fn($query) => $query->where('code', 'TERLAMBAT'))
+            ->whereHas('status', fn ($query) => $query->where('code', 'TERLAMBAT'))
             ->count();
 
         return $late > 0 ? $late : null;
     }
 
-    protected function buildRecentActivities(array $employeeIds, int $limit = 10): array
+    protected function buildRecentActivities(int $limit = 10): array
     {
-        $activities = collect();
-
-        Employee::query()
-            ->whereIn('id', $employeeIds)
-            ->latest('created_at')
-            ->limit(5)
-            ->get()
-            ->each(function ($employee) use ($activities) {
-                $activities->push([
-                    'icon' => 'fa-user-plus',
-                    'color' => 'bg-sky-100 text-sky-950',
-                    'title' => 'Pegawai baru ditambahkan',
-                    'description' => "{$employee->name} bergabung sebagai {$employee->currentPosition()?->name}",
-                    'timestamp' => $employee->created_at,
-                ]);
-            });
-
-        LeaveRequest::query()
-            ->with(['employee' => fn($q) => $q->withTrashed()])
-            ->whereIn('employee_id', $employeeIds)
-            ->whereIn('status', ['approved', 'rejected'])
-            ->latest('updated_at')
-            ->limit(5)
-            ->get()
-            ->each(function ($leave) use ($activities) {
-                $isApproved = $leave->status === 'approved';
-                $activities->push([
-                    'icon' => $isApproved ? 'fa-calendar-check' : 'fa-calendar-xmark',
-                    'color' => $isApproved ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700',
-                    'title' => $isApproved ? 'Pengajuan cuti disetujui' : 'Pengajuan cuti ditolak',
-                    'description' => "Pengajuan cuti oleh {$leave->employee->name}",
-                    'timestamp' => $leave->updated_at,
-                ]);
-            });
-
-        CheckIn::query()
-            ->with(['employee' => fn($q) => $q->withTrashed()])
-            ->whereIn('employee_id', $employeeIds)
-            ->where('type', 'emergency')
-            ->latest('updated_at')
-            ->limit(5)
-            ->get()
-            ->each(function ($checkIn) use ($activities) {
-                $isPending = $checkIn->emergency_status === 'pending';
-                $isApproved = $checkIn->emergency_status === 'approved';
-
-                $activities->push([
-                    'icon' => 'fa-triangle-exclamation',
-                    'color' => $isPending
-                        ? 'bg-amber-100 text-amber-700'
-                        : ($isApproved ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'),
-                    'title' => $isPending
-                        ? 'Presensi darurat diajukan'
-                        : ($isApproved ? 'Presensi darurat disetujui' : 'Presensi darurat ditolak'),
-                    'description' => "Presensi darurat oleh {$checkIn->employee->name}",
-                    'timestamp' => $checkIn->updated_at,
-                ]);
-            });
-
-        SpCandidate::query()
-            ->with(['employee' => fn($q) => $q->withTrashed()])
-            ->whereIn('employee_id', $employeeIds)
-            ->latest('updated_at')
-            ->limit(5)
-            ->get()
-            ->each(function ($candidate) use ($activities) {
-                $isIssued = $candidate->status === 'resolved_issued';
-                $isCancelled = in_array($candidate->status, ['cancelled_manual', 'cancelled_late_checkin_decision']);
-
-                $activities->push([
-                    'icon' => $isIssued ? 'fa-file-signature' : ($isCancelled ? 'fa-circle-check' : 'fa-triangle-exclamation'),
-                    'color' => $isIssued
-                        ? 'bg-rose-100 text-rose-700'
-                        : ($isCancelled ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'),
-                    'title' => $isIssued
-                        ? 'Surat SP diterbitkan'
-                        : ($isCancelled ? 'SP Candidate dibatalkan' : 'SP Candidate baru terdeteksi'),
-                    'description' => "SP Candidate untuk {$candidate->employee->name}",
-                    'timestamp' => $candidate->updated_at,
-                ]);
-            });
+        $activities = app(ActivityLogServiceInterface::class)->latest($limit);
 
         return $activities
-            ->sortByDesc('timestamp')
-            ->take($limit)
-            ->map(fn($a) => [
-                'icon' => $a['icon'],
-                'color' => $a['color'],
-                'title' => $a['title'],
-                'description' => $a['description'],
-                'time' => $a['timestamp']->diffForHumans(),
-            ])
+            ->map(function (ActivityLog $log) {
+                [$icon, $color] = match (true) {
+                    $log->log_name === 'shift_swap' => ['fa-arrow-right-arrow-left', 'bg-emerald-100 text-emerald-700'],
+                    $log->event === 'deleted' => ['fa-trash', 'bg-rose-100 text-rose-700'],
+                    $log->event === 'updated' => ['fa-pen', 'bg-amber-100 text-amber-700'],
+                    default => ['fa-plus', 'bg-sky-100 text-sky-950'],
+                };
+
+                $timestamp = $log->created_at instanceof Carbon
+                    ? $log->created_at
+                    : Carbon::parse((string) $log->created_at);
+
+                return [
+                    'icon' => $icon,
+                    'color' => $color,
+                    'title' => $log->description,
+                    'description' => $log->causer?->name ? "oleh {$log->causer->name}" : 'Sistem',
+                    'time' => $timestamp->diffForHumans(),
+                ];
+            })
             ->values()
             ->all();
     }
 
     protected function buildQuickAccessMenus(): array
     {
-        /** @var \Modules\Security\Models\User $user */
+        /** @var User $user */
         $user = Auth::user();
 
         $menus = [
@@ -519,7 +453,7 @@ class DashboardController extends Controller
         ];
 
         return collect($menus)
-            ->filter(fn($menu) => $user->hasPermission($menu['permission']) && Route::has($menu['route']))
+            ->filter(fn ($menu) => $user->hasPermission($menu['permission']) && Route::has($menu['route']))
             ->values()
             ->all();
     }

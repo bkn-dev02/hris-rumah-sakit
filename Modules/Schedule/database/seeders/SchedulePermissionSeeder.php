@@ -41,6 +41,30 @@ class SchedulePermissionSeeder extends Seeder
                 'code' => 'sp-letters.issue',
                 'description' => 'Memutuskan dan menerbitkan Surat Peringatan resmi',
             ],
+            [
+                'module' => 'Schedule',
+                'name' => 'Kelola Ijin/Tukar Jadwal',
+                'code' => 'schedule.ijin.view',
+                'description' => 'Melihat daftar pengajuan ijin/tukar jadwal untuk disetujui atau ditolak',
+            ],
+            [
+                'module' => 'Schedule',
+                'name' => 'Setujui Ijin/Tukar Jadwal',
+                'code' => 'schedule.ijin.approve',
+                'description' => 'Menyetujui atau menolak pengajuan ijin/tukar jadwal pegawai',
+            ],
+            [
+                'module' => 'Schedule',
+                'name' => 'Kelola Tukar Shift',
+                'code' => 'schedule.swap.view',
+                'description' => 'Melihat daftar pengajuan tukar shift antar pegawai untuk disetujui atau ditolak',
+            ],
+            [
+                'module' => 'Schedule',
+                'name' => 'Setujui Tukar Shift',
+                'code' => 'schedule.swap.approve',
+                'description' => 'Menyetujui atau menolak pengajuan tukar shift antar pegawai',
+            ],
         ];
 
         $createdIds = [];
@@ -76,9 +100,22 @@ class SchedulePermissionSeeder extends Seeder
             $createdIds['sp-candidates.view'],
             $createdIds['sp-candidates.confirm'],
             $createdIds['sp-letters.issue'],
+            $createdIds['schedule.ijin.view'],
+            $createdIds['schedule.ijin.approve'],
+            $createdIds['schedule.swap.view'],
+            $createdIds['schedule.swap.approve'],
         ]);
 
-        // Direktur: view-only
+        // Admin: kelola jadwal dan ijin/tukar jadwal
+        Role::where('code', 'admin')->first()?->permissions()->syncWithoutDetaching([
+            $createdIds['schedule.manage'],
+            $createdIds['schedule.view'],
+            $createdIds['schedule.ijin.view'],
+            $createdIds['schedule.ijin.approve'],
+            $createdIds['schedule.swap.view'],
+            $createdIds['schedule.swap.approve'],
+        ]);
+
         Role::where('code', 'direktur')->first()?->permissions()->syncWithoutDetaching([
             $createdIds['schedule.view'],
             $createdIds['sp-candidates.view'],

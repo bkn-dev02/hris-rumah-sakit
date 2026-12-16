@@ -48,5 +48,13 @@ class RolePermissionSeeder extends Seeder
         Role::where('code', 'direktur')->first()?->permissions()->syncWithoutDetaching(
             array_filter([$overtimeView, $salaryView])
         );
+
+        $activityLogsView = Permission::where('code', 'activity-logs.view')->value('id');
+
+        Role::whereIn('code', ['hrd', 'pegawai'])->get()->each(
+            fn (Role $role) => $role->permissions()->syncWithoutDetaching(
+                array_filter([$activityLogsView])
+            )
+        );
     }
 }

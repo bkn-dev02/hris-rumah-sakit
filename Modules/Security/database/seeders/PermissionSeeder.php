@@ -21,6 +21,7 @@ class PermissionSeeder extends Seeder
             ['module' => 'Security', 'name' => 'Edit User', 'code' => 'users.update'],
             ['module' => 'Security', 'name' => 'Hapus User', 'code' => 'users.delete'],
             ['module' => 'Security', 'name' => 'Lihat Riwayat Login', 'code' => 'login-histories.view'],
+            ['module' => 'Security', 'name' => 'Lihat Log Activity', 'code' => 'activity-logs.view'],
 
             // Security - Role
             ['module' => 'Security', 'name' => 'Lihat Role', 'code' => 'roles.view'],

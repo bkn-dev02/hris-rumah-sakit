@@ -1,6 +1,8 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Modules\Schedule\Http\Controllers\Web\IjinController;
+use Modules\Schedule\Http\Controllers\Web\ShiftSwapController;
 use Modules\Schedule\Http\Controllers\Web\ScheduleController;
 use Modules\Schedule\Http\Controllers\Web\SpCandidateController;
 use Modules\Schedule\Http\Controllers\Web\SpLetterController;
@@ -51,5 +53,21 @@ Route::prefix('schedule')->name('schedule.')->middleware(['auth'])->group(functi
         Route::get('/', [MonthlyGridController::class, 'index'])
             ->name('index')
             ->middleware('permission:schedule.view');
+    });
+
+    Route::prefix('ijin')->name('ijin.')->group(function () {
+        Route::get('/', [IjinController::class, 'index'])->name('index');
+        Route::get('/options', [IjinController::class, 'options'])->name('options');
+        Route::post('/', [IjinController::class, 'submit'])->name('submit');
+        Route::post('/notifications/read', [IjinController::class, 'markNotificationsRead'])->name('notifications.read');
+        Route::post('/{ijinRequest}/approve', [IjinController::class, 'approve'])->name('approve');
+        Route::post('/{ijinRequest}/reject', [IjinController::class, 'reject'])->name('reject');
+    });
+
+    Route::prefix('tukar-shift')->name('tukar-shift.')->group(function () {
+        Route::get('/', [ShiftSwapController::class, 'index'])->name('index');
+        Route::post('/reminder/snooze', [ShiftSwapController::class, 'snoozeReminder'])->name('reminder.snooze');
+        Route::post('/{shiftSwapRequest}/approve', [ShiftSwapController::class, 'approve'])->name('approve');
+        Route::post('/{shiftSwapRequest}/reject', [ShiftSwapController::class, 'reject'])->name('reject');
     });
 });

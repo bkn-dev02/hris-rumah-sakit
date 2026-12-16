@@ -5,15 +5,19 @@ namespace Modules\Schedule\Http\Controllers\Web;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use Modules\Master\Models\Department;
 use Modules\Master\Models\Employee;
 use Modules\Master\Models\Shift;
-use Modules\Master\Models\Department;
+use Modules\Schedule\Contracts\Services\IjinServiceInterface;
 use Modules\Schedule\Contracts\Services\ScheduleServiceInterface;
+use Modules\Schedule\Contracts\Services\ShiftSwapServiceInterface;
 
 class ScheduleController extends Controller
 {
     public function __construct(
-        protected ScheduleServiceInterface $scheduleService
+        protected ScheduleServiceInterface $scheduleService,
+        protected IjinServiceInterface $ijinService,
+        protected ShiftSwapServiceInterface $shiftSwapService,
     ) {}
 
     public function index(Request $request)
@@ -34,7 +38,7 @@ class ScheduleController extends Controller
         } else {
             $ownDepartment = $actor->employee?->currentDepartment();
 
-            if (!$ownDepartment) {
+            if (! $ownDepartment) {
                 abort(403, 'Akun Anda tidak terhubung ke departemen manapun.');
             }
 
@@ -77,7 +81,7 @@ class ScheduleController extends Controller
             );
         }
 
-        $dates = collect(range(0, 6))->map(fn($i) => $startDate->copy()->addDays($i));
+        $dates = collect(range(0, 6))->map(fn ($i) => $startDate->copy()->addDays($i));
 
         return view('schedule::schedules.index', compact(
             'employees',
@@ -89,7 +93,10 @@ class ScheduleController extends Controller
             'startDate',
             'endDate',
             'scheduleMap'
-        ));
+        ) + [
+            'scheduleChangeNotifications' => $this->ijinService->unreadNotificationsFor($request->user()->id),
+            'pendingHrdSwaps' => $this->shiftSwapService->pendingHrdSwapsForReminder($request->user()),
+        ]);
     }
 
     public function store(Request $request)
@@ -110,7 +117,7 @@ class ScheduleController extends Controller
             ->where('is_active', true)
             ->exists();
 
-        if (!$createdByEmployeeId && !$isSuperAdmin) {
+        if (! $createdByEmployeeId && ! $isSuperAdmin) {
             abort(403, 'Akun Anda bukan Pegawai.');
         }
 
