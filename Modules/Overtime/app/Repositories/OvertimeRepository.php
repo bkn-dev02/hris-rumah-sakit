@@ -21,11 +21,12 @@ class OvertimeRepository implements OvertimeRepositoryInterface
         OvertimeAttachment::create($data);
     }
 
-    public function existsForEmployeeOnDate(int $employeeId, string $date): bool
+    public function existsForEmployeeOnDate(int $employeeId, string $date, array $statuses = []): bool
     {
         return OvertimeRequest::query()
             ->where('employee_id', $employeeId)
             ->whereDate('overtime_date', $date)
+            ->when($statuses !== [], fn (Builder $query) => $query->whereIn('status', $statuses))
             ->exists();
     }
 
@@ -76,6 +77,7 @@ class OvertimeRepository implements OvertimeRepositoryInterface
                 ->where('expires_at', '>=', now())
                 ->count(),
             'approved' => (clone $query)->where('status', 'approved')->count(),
+            'rejected' => (clone $query)->where('status', 'rejected')->count(),
             'expired' => (clone $query)
                 ->where(function (Builder $expired) {
                     $expired->where('status', 'expired')
@@ -114,6 +116,8 @@ class OvertimeRepository implements OvertimeRepositoryInterface
                 ->where('expires_at', '>=', now());
         } elseif ($status === 'approved') {
             $query->where('status', 'approved');
+        } elseif ($status === 'rejected') {
+            $query->where('status', 'rejected');
         } elseif ($status === 'expired') {
             $query->where(function (Builder $expired) {
                 $expired->where('status', 'expired')

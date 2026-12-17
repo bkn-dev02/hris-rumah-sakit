@@ -4,19 +4,25 @@ namespace Modules\Overtime\Services;
 
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Modules\Attendance\Contracts\Repositories\AttendanceRepositoryInterface;
+use Modules\Master\Models\Employee;
 use Modules\Overtime\Contracts\Repositories\OvertimeRepositoryInterface;
 use Modules\Overtime\Contracts\Services\OvertimeServiceInterface;
 use Modules\Overtime\Exceptions\OvertimeActionException;
 use Modules\Overtime\Models\OvertimeRequest;
+use Modules\Schedule\Contracts\Repositories\ScheduleRepositoryInterface;
 
 class OvertimeService implements OvertimeServiceInterface
 {
     public function __construct(
-        protected OvertimeRepositoryInterface $overtimeRepository
+        protected OvertimeRepositoryInterface $overtimeRepository,
+        protected ScheduleRepositoryInterface $scheduleRepository,
+        protected AttendanceRepositoryInterface $attendanceRepository
     ) {}
 
     public function listForEmployeeInMonth(int $employeeId, string $periodMonth): Collection
@@ -41,20 +47,39 @@ class OvertimeService implements OvertimeServiceInterface
             throw new OvertimeActionException('Batas pengajuan lembur untuk tanggal ini sudah lewat');
         }
 
-        if ($this->overtimeRepository->existsForEmployeeOnDate($employeeId, $date->toDateString())) {
-            throw new OvertimeActionException('Pengajuan lembur untuk tanggal ini sudah pernah dibuat.');
-        }
-
         if ($data['end_time'] <= $data['start_time']) {
             throw new OvertimeActionException('Jam selesai harus setelah jam mulai.');
         }
 
         $start = Carbon::createFromFormat('H:i', $data['start_time']);
         $end = Carbon::createFromFormat('H:i', $data['end_time']);
+
+        $schedule = $this->scheduleRepository->findByEmployeeAndDate($employeeId, $date);
+        if (! $schedule || $schedule->isLibur() || ! $schedule->shift?->end_time) {
+            throw new OvertimeActionException('Anda tidak memiliki jadwal di tanggal lembur yang anda ajukan');
+        }
+
+        $scheduleEnd = Carbon::parse($schedule->shift->end_time)->format('H:i');
+        if ($data['start_time'] < $scheduleEnd) {
+            throw new OvertimeActionException('Jam lembur yang anda klaim masih jam kerja');
+        }
+
+        $attendance = $this->attendanceRepository->findByEmployeeAndDate($employeeId, $date->toDateString());
+        $checkoutTime = $attendance?->checkOut?->checked_at?->copy()->seconds(0)->format('H:i');
+        if (! $checkoutTime || $data['end_time'] > $checkoutTime) {
+            throw new OvertimeActionException('Jumlah jam yang anda ajukan tidak sesuai dengan jadwal presensi anda');
+        }
+
         $storedPaths = [];
 
         try {
             $request = DB::transaction(function () use ($employeeId, $data, $date, $expiresAt, $start, $end, $attachments, &$storedPaths) {
+                Employee::query()->whereKey($employeeId)->lockForUpdate()->first();
+
+                if ($this->overtimeRepository->existsForEmployeeOnDate($employeeId, $date->toDateString(), ['pending', 'approved'])) {
+                    throw new OvertimeActionException('Pengajuan lembur untuk tanggal ini sudah pernah dibuat.');
+                }
+
                 $request = $this->overtimeRepository->create([
                     'employee_id' => $employeeId,
                     'overtime_date' => $date->toDateString(),
@@ -89,6 +114,16 @@ class OvertimeService implements OvertimeServiceInterface
 
                 return $request;
             });
+        } catch (QueryException $exception) {
+            foreach ($storedPaths as $path) {
+                Storage::disk('public')->delete($path);
+            }
+
+            if ($this->isDuplicateSubmissionException($exception)) {
+                throw new OvertimeActionException('Pengajuan lembur untuk tanggal ini sudah pernah dibuat.');
+            }
+
+            throw $exception;
         } catch (\Throwable $exception) {
             foreach ($storedPaths as $path) {
                 Storage::disk('public')->delete($path);
@@ -137,14 +172,21 @@ class OvertimeService implements OvertimeServiceInterface
         return $this->overtimeRepository->adminFind($id);
     }
 
-    public function approve(int $id, ?int $processedByEmployeeId, float $amount): OvertimeRequest
+    public function approve(int $id, ?int $processedByEmployeeId, float $ratePerHour, ?string $rounding = null): OvertimeRequest
     {
-        if (! is_finite($amount) || $amount <= 0 || $amount > 9999999999.99) {
-            throw new OvertimeActionException('Nominal persetujuan wajib diisi dan harus lebih dari 0.');
+        if (! is_finite($ratePerHour) || $ratePerHour <= 0 || $ratePerHour > 9999999999.99) {
+            throw new OvertimeActionException('Nominal lembur per jam wajib diisi dan harus lebih dari 0.');
         }
 
-        return DB::transaction(function () use ($id, $processedByEmployeeId, $amount) {
+        return DB::transaction(function () use ($id, $processedByEmployeeId, $ratePerHour, $rounding) {
             $request = $this->findPendingForProcessing($id);
+            $payableHours = $this->calculatePayableHours((int) $request->duration_minutes, $rounding);
+            $amount = round($payableHours * $ratePerHour, 2);
+
+            if ($amount <= 0 || $amount > 9999999999.99) {
+                throw new OvertimeActionException('Nominal persetujuan melebihi batas yang diperbolehkan.');
+            }
+
             $request->update([
                 'status' => 'approved',
                 'approved_amount' => $amount,
@@ -184,6 +226,29 @@ class OvertimeService implements OvertimeServiceInterface
         return $this->overtimeRepository->adminExport($filters);
     }
 
+    protected function calculatePayableHours(int $durationMinutes, ?string $rounding): float
+    {
+        $cappedMinutes = min(max($durationMinutes, 0), 8 * 60);
+        $hours = intdiv($cappedMinutes, 60);
+        $remainingMinutes = $cappedMinutes % 60;
+
+        if ($remainingMinutes > 0) {
+            if (! in_array($rounding, ['down', 'up'], true)) {
+                throw new OvertimeActionException('Pilih pembulatan jam lembur (1 jam atau 2 jam) sebelum menghitung nominal.');
+            }
+
+            $hours += $rounding === 'up' ? 1 : 0;
+        }
+
+        $hours = min(max($hours, 0), 8);
+
+        if ($hours <= 0) {
+            throw new OvertimeActionException('Durasi lembur tidak valid.');
+        }
+
+        return (float) $hours;
+    }
+
     protected function findPendingForProcessing(int $id): OvertimeRequest
     {
         $request = $this->overtimeRepository->findForUpdate($id);
@@ -201,5 +266,11 @@ class OvertimeService implements OvertimeServiceInterface
         }
 
         return $request;
+    }
+
+    protected function isDuplicateSubmissionException(QueryException $exception): bool
+    {
+        // MySQL duplicate entry / PostgreSQL unique violation / SQLite unique constraint
+        return in_array((string) $exception->getCode(), ['23000', '23505', '19'], true);
     }
 }

@@ -21,7 +21,7 @@ interface OvertimeServiceInterface
 
     public function adminFind(int $id): ?OvertimeRequest;
 
-    public function approve(int $id, ?int $processedByEmployeeId, float $amount): OvertimeRequest;
+    public function approve(int $id, ?int $processedByEmployeeId, float $ratePerHour, ?string $rounding = null): OvertimeRequest;
 
     public function reject(int $id, ?int $processedByEmployeeId, string $note): OvertimeRequest;
 
