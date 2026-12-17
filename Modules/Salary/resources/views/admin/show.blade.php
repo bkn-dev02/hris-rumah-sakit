@@ -34,15 +34,15 @@
             <form method="POST" action="{{ route('salary.drafts.store', [$slip->employee_id, $slip->period_month]) }}">
                 @csrf
                 @if(request()->filled('department_id'))<input type="hidden" name="department_id" value="{{ request('department_id') }}">@endif
-                <button class="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700">Sinkronkan ulang tunjangan & lembur</button>
+                <button class="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-emerald-700 hover:text-white cursor-pointer"><i class="fas fa-sync-alt mr-2"></i> Sinkronkan ulang tunjangan & lembur</button>
             </form>
             @endif
         </div>
 
         @foreach([
-            'allowance' => ['Tunjangan', 'text-emerald-700', 'bg-emerald-50'],
-            'overtime' => ['Lembur disetujui', 'text-sky-700', 'bg-sky-50'],
-            'deduction' => ['Pemotongan', 'text-rose-700', 'bg-rose-50'],
+        'allowance' => ['Tunjangan', 'text-emerald-700', 'bg-emerald-50'],
+        'overtime' => ['Lembur disetujui', 'text-sky-700', 'bg-sky-50'],
+        'deduction' => ['Pemotongan', 'text-rose-700', 'bg-rose-50'],
         ] as $type => [$label, $textClass, $badgeClass])
         @php $items = $slip->items->where('item_type', $type); @endphp
         <div class="mt-6 border-t border-slate-100 pt-5">

@@ -55,6 +55,7 @@
             'all' => 'All',
             'pending' => 'Menunggu',
             'approved' => 'Disetujui',
+            'rejected' => 'Ditolak',
             'expired' => 'Kadaluarsa',
         ];
     @endphp
@@ -96,7 +97,7 @@
                 </div>
                 <div class="text-sm text-slate-700 lg:col-span-2">{{ $overtime->overtime_date->translatedFormat('d M Y') }}</div>
                 <div class="text-sm text-slate-700 lg:col-span-2">{{ substr($overtime->start_time, 0, 5) }} – {{ substr($overtime->end_time, 0, 5) }}</div>
-                <div class="text-sm text-slate-700 lg:col-span-2">{{ $overtime->duration_minutes }} menit</div>
+                <div class="text-sm text-slate-700 lg:col-span-2" title="{{ $overtime->duration_minutes }} menit">{{ $overtime->duration_hours_label }}</div>
                 <div class="lg:col-span-2">
                     <span class="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold {{ $statusClasses[$status] ?? 'bg-slate-100 text-slate-600' }}">
                         {{ $statusLabels[$status] ?? $status }}

@@ -50,6 +50,23 @@ class OvertimeRequest extends Model
             && ! $this->expires_at?->isPast();
     }
 
+    public function getDurationHoursLabelAttribute(): string
+    {
+        $minutes = max(0, (int) $this->duration_minutes);
+        $hours = intdiv($minutes, 60);
+        $remainingMinutes = $minutes % 60;
+
+        if ($hours > 0 && $remainingMinutes > 0) {
+            return $hours.' jam '.$remainingMinutes.' menit';
+        }
+
+        if ($hours > 0) {
+            return $hours.' jam';
+        }
+
+        return $remainingMinutes.' menit';
+    }
+
     public function employee(): BelongsTo
     {
         return $this->belongsTo(Employee::class)->withTrashed();

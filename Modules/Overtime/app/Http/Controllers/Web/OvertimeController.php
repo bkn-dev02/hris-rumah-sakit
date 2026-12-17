@@ -41,19 +41,22 @@ class OvertimeController extends Controller
     public function approve(Request $request, int $overtimeRequest)
     {
         $validated = $request->validate([
-            'amount' => ['required', 'numeric', 'gt:0', 'max:9999999999.99'],
+            'rate_per_hour' => ['required', 'numeric', 'gt:0', 'max:9999999999.99'],
+            'rounding' => ['nullable', 'in:down,up'],
         ], [
-            'amount.required' => 'Nominal persetujuan wajib diisi.',
-            'amount.numeric' => 'Nominal persetujuan harus berupa angka.',
-            'amount.gt' => 'Nominal persetujuan harus lebih dari 0.',
-            'amount.max' => 'Nominal persetujuan melebihi batas yang diperbolehkan.',
+            'rate_per_hour.required' => 'Nominal lembur per jam wajib diisi.',
+            'rate_per_hour.numeric' => 'Nominal lembur per jam harus berupa angka.',
+            'rate_per_hour.gt' => 'Nominal lembur per jam harus lebih dari 0.',
+            'rate_per_hour.max' => 'Nominal lembur per jam melebihi batas yang diperbolehkan.',
+            'rounding.in' => 'Pilihan pembulatan jam tidak valid.',
         ]);
 
         try {
             $this->overtimeService->approve(
                 $overtimeRequest,
                 $request->user()->employee?->id,
-                (float) $validated['amount']
+                (float) $validated['rate_per_hour'],
+                $validated['rounding'] ?? null
             );
         } catch (OvertimeActionException $exception) {
             return back()->with('error', $exception->getMessage());
@@ -102,7 +105,7 @@ class OvertimeController extends Controller
     {
         $validated = $request->validate([
             'month' => ['nullable', 'regex:/^\d{4}-(0[1-9]|1[0-2])$/'],
-            'status' => ['nullable', 'in:all,pending,approved,expired'],
+            'status' => ['nullable', 'in:all,pending,approved,rejected,expired'],
             'q' => ['nullable', 'string', 'max:100'],
         ], [
             'month.regex' => 'Bulan harus menggunakan format YYYY-MM.',

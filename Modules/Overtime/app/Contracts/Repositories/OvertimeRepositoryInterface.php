@@ -12,7 +12,7 @@ interface OvertimeRepositoryInterface
 
     public function createAttachment(array $data): void;
 
-    public function existsForEmployeeOnDate(int $employeeId, string $date): bool;
+    public function existsForEmployeeOnDate(int $employeeId, string $date, array $statuses = []): bool;
 
     public function listForEmployeeInMonth(int $employeeId, string $periodMonth): Collection;
 
