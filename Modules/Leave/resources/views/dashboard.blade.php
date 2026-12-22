@@ -123,6 +123,7 @@
                         <div>
                             <p class="text-sm font-semibold text-[#173f34]">{{ $req->employee?->name ?? 'Pegawai (nonaktif)' }}</p>
                             <p class="text-xs text-slate-400">{{ $req->leaveType?->name }} — {{ $req->start_date->format('d M Y') }}</p>
+                            <p class="mt-1 text-xs text-slate-500">Pengganti: {{ $req->replacementEmployee?->name ?? '-' }}</p>
                         </div>
                         <span class="text-xs font-semibold px-2 py-1 rounded-full
                             {{ $req->status === 'approved' ? 'bg-emerald-50 text-emerald-700' :

@@ -18,9 +18,12 @@ use Modules\Salary\Models\SalaryDeductionType;
 use Modules\Salary\Models\SalaryHistory;
 use Modules\Salary\Models\SalarySlip;
 use Modules\Salary\Models\SalarySlipAdjustment;
+use Modules\Security\Services\NotificationService;
 
 class SalaryService implements SalaryServiceInterface
 {
+    public function __construct(protected NotificationService $notifications) {}
+
     public function employeesForPeriod(string $period, ?int $departmentId = null): array
     {
         $this->assertPeriod($period);
@@ -350,8 +353,10 @@ class SalaryService implements SalaryServiceInterface
                 'published_at' => now(),
             ]);
 
-            return $this->findSlip($slipId)
+            $published = $this->findSlip($slipId)
                 ?? throw new ModelNotFoundException('Slip gaji tidak ditemukan.');
+            $this->notifyPayslipPublished($published);
+            return $published;
         });
     }
 
@@ -518,5 +523,28 @@ class SalaryService implements SalaryServiceInterface
         if (! preg_match('/^(\d{4})-(0[1-9]|1[0-2])$/', $period, $matches) || (int) $matches[1] < 1) {
             throw new SalaryActionException('Periode gaji harus menggunakan format YYYY-MM.');
         }
+    }
+
+    protected function notifyPayslipPublished(SalarySlip $slip): void
+    {
+        $userId = $slip->employee?->user_id;
+        if (! $userId) {
+            return;
+        }
+
+        $period = $slip->period_month;
+        $this->notifications->notifyAfterCommit(
+            userId: $userId,
+            type: 'payslip_published',
+            title: 'Slip Gaji Terbit',
+            message: 'Slip gaji periode ' . $period . ' sudah diterbitkan dan dapat dilihat.',
+            referenceType: 'salary_slip',
+            referenceId: $slip->id,
+            data: [
+                'salary_slip_id' => $slip->id,
+                'period' => $period,
+            ],
+            dedupeKey: 'payslip_published:' . $slip->id
+        );
     }
 }

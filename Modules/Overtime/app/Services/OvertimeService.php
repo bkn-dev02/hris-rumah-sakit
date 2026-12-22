@@ -16,13 +16,15 @@ use Modules\Overtime\Contracts\Services\OvertimeServiceInterface;
 use Modules\Overtime\Exceptions\OvertimeActionException;
 use Modules\Overtime\Models\OvertimeRequest;
 use Modules\Schedule\Contracts\Repositories\ScheduleRepositoryInterface;
+use Modules\Security\Services\NotificationService;
 
 class OvertimeService implements OvertimeServiceInterface
 {
     public function __construct(
         protected OvertimeRepositoryInterface $overtimeRepository,
         protected ScheduleRepositoryInterface $scheduleRepository,
-        protected AttendanceRepositoryInterface $attendanceRepository
+        protected AttendanceRepositoryInterface $attendanceRepository,
+        protected NotificationService $notifications,
     ) {}
 
     public function listForEmployeeInMonth(int $employeeId, string $periodMonth): Collection
@@ -195,7 +197,9 @@ class OvertimeService implements OvertimeServiceInterface
                 'reject_note' => null,
             ]);
 
-            return $request->fresh(['employee', 'attachments']);
+            $fresh = $request->fresh(['employee.user', 'attachments']);
+            $this->notifyOvertimeDecision($fresh, 'approved');
+            return $fresh;
         });
     }
 
@@ -217,7 +221,9 @@ class OvertimeService implements OvertimeServiceInterface
                 'processed_at' => now(),
             ]);
 
-            return $request->fresh(['employee', 'attachments']);
+            $fresh = $request->fresh(['employee.user', 'attachments']);
+            $this->notifyOvertimeDecision($fresh, 'rejected');
+            return $fresh;
         });
     }
 
@@ -272,5 +278,31 @@ class OvertimeService implements OvertimeServiceInterface
     {
         // MySQL duplicate entry / PostgreSQL unique violation / SQLite unique constraint
         return in_array((string) $exception->getCode(), ['23000', '23505', '19'], true);
+    }
+
+    protected function notifyOvertimeDecision(OvertimeRequest $request, string $status): void
+    {
+        $userId = $request->employee?->user_id;
+        if (! $userId) {
+            return;
+        }
+
+        $isApproved = $status === 'approved';
+        $this->notifications->notifyAfterCommit(
+            userId: $userId,
+            type: $isApproved ? 'overtime_approved' : 'overtime_rejected',
+            title: $isApproved ? 'Lembur Disetujui' : 'Lembur Ditolak',
+            message: $isApproved
+                ? 'Pengajuan lembur Anda telah disetujui.'
+                : 'Pengajuan lembur Anda ditolak.',
+            referenceType: 'overtime_request',
+            referenceId: $request->id,
+            data: [
+                'overtime_request_id' => $request->id,
+                'status' => $status,
+                'date' => $request->overtime_date?->format('Y-m-d'),
+            ],
+            dedupeKey: ($isApproved ? 'overtime_approved:' : 'overtime_rejected:') . $request->id
+        );
     }
 }

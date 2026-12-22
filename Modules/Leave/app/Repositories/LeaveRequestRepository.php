@@ -15,14 +15,14 @@ class LeaveRequestRepository implements LeaveRequestRepositoryInterface
     {
         return LeaveRequest::query()
             ->where('employee_id', $employeeId)
-            ->with(['leaveType', 'approvals.approver'])
+            ->with(['leaveType', 'replacementEmployee.user', 'approvals.approver'])
             ->orderByDesc('created_at')
             ->get();
     }
 
     public function find(int $id): ?LeaveRequest
     {
-        return LeaveRequest::query()->with('approvals.approver')->find($id);
+        return LeaveRequest::query()->with(['replacementEmployee.user', 'approvals.approver'])->find($id);
     }
 
     public function findByEmployee(int $id, int $employeeId): ?LeaveRequest
@@ -30,7 +30,7 @@ class LeaveRequestRepository implements LeaveRequestRepositoryInterface
         return LeaveRequest::query()
             ->where('id', $id)
             ->where('employee_id', $employeeId)
-            ->with('approvals.approver')
+            ->with(['leaveType', 'replacementEmployee.user', 'approvals.approver'])
             ->first();
     }
 
@@ -100,7 +100,12 @@ class LeaveRequestRepository implements LeaveRequestRepositoryInterface
     public function paginateAll(array $filters, int $perPage = 15): LengthAwarePaginator
     {
         return LeaveRequest::query()
-            ->with(['employee' => fn($q) => $q->withTrashed(), 'leaveType', 'approvals.approver' => fn($q) => $q->withTrashed(),])
+            ->with([
+                'employee' => fn($q) => $q->withTrashed(),
+                'replacementEmployee' => fn($q) => $q->withTrashed(),
+                'leaveType',
+                'approvals.approver' => fn($q) => $q->withTrashed(),
+            ])
             ->when($filters['status'] ?? null, fn($q, $status) => $q->where('status', $status))
             ->when($filters['leave_type_id'] ?? null, fn($q, $id) => $q->where('leave_type_id', $id))
             ->when($filters['year'] ?? null, fn($q, $year) => $q->whereYear('start_date', $year))

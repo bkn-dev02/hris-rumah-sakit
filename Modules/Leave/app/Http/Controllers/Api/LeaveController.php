@@ -55,7 +55,7 @@ class LeaveController extends Controller
         $employee = $this->resolveEmployee($request);
 
         $requests = $this->leaveRequestService->myRequests($employee);
-        $requests->load(['leaveType', 'approvals.approver']);
+        $requests->load(['leaveType', 'replacementEmployee', 'approvals.approver']);
 
         return response()->json([
             'success' => true,
@@ -77,7 +77,7 @@ class LeaveController extends Controller
             ], 404);
         }
 
-        $leaveRequest->load(['leaveType', 'approvals.approver']);
+        $leaveRequest->load(['leaveType', 'replacementEmployee', 'approvals.approver']);
 
         return response()->json([
             'success' => true,
@@ -88,6 +88,8 @@ class LeaveController extends Controller
 
     protected function transformLeaveRequest(LeaveRequest $leaveRequest): array
     {
+        $replacement = $leaveRequest->replacementEmployee;
+
         return [
             'id' => $leaveRequest->id,
             'leave_type_id' => $leaveRequest->leave_type_id,
@@ -98,6 +100,12 @@ class LeaveController extends Controller
             'reason' => $leaveRequest->reason,
             'attachment' => $leaveRequest->attachment,
             'status' => $leaveRequest->status,
+            'replacement_employee_id' => $leaveRequest->replacement_employee_id,
+            'replacement_employee' => $replacement ? [
+                'id' => $replacement->id,
+                'name' => $replacement->name,
+                'profession' => $replacement->profession,
+            ] : null,
             'approvals' => $leaveRequest->approvals->map(fn($a) => [
                 'id' => $a->id,
                 'sequence' => $a->sequence,
@@ -132,6 +140,26 @@ class LeaveController extends Controller
         ]);
     }
 
+    public function replacementCandidates(Request $request)
+    {
+        $employee = $this->resolveEmployee($request);
+
+        $candidates = $this->leaveRequestService->replacementCandidatesFor($employee);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Daftar pegawai pengganti ditemukan.',
+            'data' => $candidates->map(fn($candidate) => [
+                'id' => $candidate->id,
+                'name' => $candidate->name,
+                'profession' => $candidate->profession,
+                'department' => $candidate->currentDepartment()?->name,
+                'position' => $candidate->currentPosition()?->name,
+                'level' => $candidate->currentPosition()?->level,
+            ])->values(),
+        ]);
+    }
+
     public function store(StoreLeaveRequestRequest $request)
     {
         Log::info('Debug attachment (mobile test)', [
@@ -154,6 +182,9 @@ class LeaveController extends Controller
                 endDate: $request->string('end_date'),
                 reason: $request->string('reason'),
                 attachment: $attachmentPath,
+                replacementEmployeeId: $request->filled('replacement_employee_id')
+                    ? $request->integer('replacement_employee_id')
+                    : null,
             ));
         } catch (RuntimeException $e) {
             return response()->json([
@@ -165,7 +196,7 @@ class LeaveController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Pengajuan cuti berhasil dikirim.',
-            'data' => $this->transformLeaveRequest($leaveRequest->load(['leaveType', 'approvals.approver'])),
+            'data' => $this->transformLeaveRequest($leaveRequest->load(['leaveType', 'replacementEmployee', 'approvals.approver'])),
         ], 201);
     }
 

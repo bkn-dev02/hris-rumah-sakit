@@ -50,8 +50,9 @@ class LeaveController extends Controller
         abort_unless($employee, 403, 'Akun Anda tidak terhubung dengan data pegawai.');
 
         $leaveTypes = $this->leaveRequestService->getLeaveTypesWithQuota($employee);
+        $replacementCandidates = $this->leaveRequestService->replacementCandidatesFor($employee);
 
-        return view('leave::create', compact('employee', 'leaveTypes'));
+        return view('leave::create', compact('employee', 'leaveTypes', 'replacementCandidates'));
     }
 
     public function store(StoreLeaveRequestRequest $request)
@@ -72,6 +73,9 @@ class LeaveController extends Controller
                 endDate: $request->string('end_date')->toString(),
                 reason: $request->string('reason')->toString(),
                 attachment: $attachmentPath,
+                replacementEmployeeId: $request->filled('replacement_employee_id')
+                    ? $request->integer('replacement_employee_id')
+                    : null,
             ));
         } catch (\RuntimeException $e) {
             return back()->withInput()->with('error', $e->getMessage());
@@ -92,7 +96,7 @@ class LeaveController extends Controller
             abort(404);
         }
 
-        $leaveRequest->load(['employee', 'leaveType', 'approvals.approver']);
+        $leaveRequest->load(['employee', 'replacementEmployee.user', 'leaveType', 'approvals.approver']);
 
         $viewer = Auth::user()->employee;
         $canDecide = $viewer && $leaveRequest->isPendingApprovalBy($viewer);

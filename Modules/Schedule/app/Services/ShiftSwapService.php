@@ -22,6 +22,7 @@ use Modules\Schedule\Models\Schedule;
 use Modules\Schedule\Models\ShiftSwapRequest;
 use Modules\Security\Models\ActivityLog;
 use Modules\Security\Models\User;
+use Modules\Security\Services\NotificationService;
 
 class ShiftSwapService implements ShiftSwapServiceInterface
 {
@@ -32,6 +33,7 @@ class ShiftSwapService implements ShiftSwapServiceInterface
         protected ShiftSwapNotificationRepositoryInterface $notificationRepository,
         protected ScheduleRepositoryInterface $scheduleRepository,
         protected ScheduleServiceInterface $scheduleService,
+        protected NotificationService $notifications,
     ) {}
 
     public function optionsForEmployee(int $employeeId, int $year, int $month): array
@@ -227,10 +229,7 @@ class ShiftSwapService implements ShiftSwapServiceInterface
             'reason' => $reason,
         ]);
 
-        $peerUserId = Employee::query()->find($peerEmployeeId)?->user_id;
-        if ($peerUserId) {
-            $this->notificationRepository->createForUser($peerUserId, $swap->id, 'request_received');
-        }
+        $this->notifyEmployee($peerEmployeeId, $swap->id, 'request_received');
 
         $this->recordSwapActivity($swap, 'created', 'Pengajuan tukar shift dibuat', Employee::query()->find($employeeId)?->user_id, [
             'reason' => $reason,
@@ -1055,8 +1054,40 @@ class ShiftSwapService implements ShiftSwapServiceInterface
     {
         $userId = Employee::query()->find($employeeId)?->user_id;
 
-        if ($userId) {
-            $this->notificationRepository->createForUser($userId, $swapId, $type);
+        if (! $userId) {
+            return;
         }
+
+        $this->notificationRepository->createForUser($userId, $swapId, $type);
+
+        // Unified notification for Android. Rejections are intentionally not sent (product decision).
+        if (in_array($type, ['peer_rejected', 'hrd_rejected'], true)) {
+            return;
+        }
+
+        [$title, $message, $unifiedType] = match ($type) {
+            'request_received' => ['Permintaan Tukar Shift', 'Ada rekan yang meminta tukar shift dengan Anda.', 'shift_swap_requested'],
+            'peer_accepted' => ['Tukar Shift Diterima Rekan', 'Permintaan tukar shift Anda disetujui rekan dan menunggu persetujuan HRD.', 'shift_swap_peer_accepted'],
+            'hrd_approved' => ['Tukar Shift Disetujui', 'Permintaan tukar shift telah disetujui HRD.', 'shift_swap_approved'],
+            default => [null, null, null],
+        };
+
+        if (! $unifiedType) {
+            return;
+        }
+
+        $this->notifications->notifyAfterCommit(
+            userId: $userId,
+            type: $unifiedType,
+            title: $title,
+            message: $message,
+            referenceType: 'shift_swap_request',
+            referenceId: $swapId,
+            data: [
+                'shift_swap_request_id' => $swapId,
+                'status_event' => $type,
+            ],
+            dedupeKey: $unifiedType . ':' . $swapId . ':' . $userId
+        );
     }
 }

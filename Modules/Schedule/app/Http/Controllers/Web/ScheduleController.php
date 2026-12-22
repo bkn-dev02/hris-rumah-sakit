@@ -11,6 +11,7 @@ use Modules\Master\Models\Shift;
 use Modules\Schedule\Contracts\Services\IjinServiceInterface;
 use Modules\Schedule\Contracts\Services\ScheduleServiceInterface;
 use Modules\Schedule\Contracts\Services\ShiftSwapServiceInterface;
+use Modules\Security\Services\NotificationService;
 
 class ScheduleController extends Controller
 {
@@ -18,6 +19,7 @@ class ScheduleController extends Controller
         protected ScheduleServiceInterface $scheduleService,
         protected IjinServiceInterface $ijinService,
         protected ShiftSwapServiceInterface $shiftSwapService,
+        protected NotificationService $notifications,
     ) {}
 
     public function index(Request $request)
@@ -121,18 +123,47 @@ class ScheduleController extends Controller
             abort(403, 'Akun Anda bukan Pegawai.');
         }
 
+        $date = Carbon::parse($validated['date']);
+
         $schedule = $this->scheduleService->assign(
             employeeId: $validated['employee_id'],
-            date: Carbon::parse($validated['date']),
+            date: $date,
             type: $validated['type'],
             shiftId: $validated['shift_id'] ?? null,
             createdByEmployeeId: $createdByEmployeeId,
             actorUserId: $actor->id,
         );
 
+        // Satu notifikasi per pegawai per periode (bulan), bukan per hari.
+        $this->notifyScheduleCreated((int) $validated['employee_id'], $date);
+
         return response()->json([
             'message' => 'Jadwal berhasil disimpan.',
             'data' => $schedule,
         ]);
+    }
+
+    protected function notifyScheduleCreated(int $employeeId, Carbon $date): void
+    {
+        $employee = Employee::find($employeeId);
+        $userId = $employee?->user_id;
+        if (! $userId) {
+            return;
+        }
+
+        $period = $date->format('Y-m');
+        $this->notifications->notifyAfterCommit(
+            userId: $userId,
+            type: 'schedule_created',
+            title: 'Jadwal Shift Dibuat',
+            message: 'Jadwal shift Anda untuk periode ' . $period . ' telah dibuat/diperbarui. Silakan cek jadwal Anda.',
+            referenceType: 'schedule_period',
+            referenceId: null,
+            data: [
+                'period' => $period,
+                'employee_id' => $employeeId,
+            ],
+            dedupeKey: 'schedule_created:' . $employeeId . ':' . $period
+        );
     }
 }
