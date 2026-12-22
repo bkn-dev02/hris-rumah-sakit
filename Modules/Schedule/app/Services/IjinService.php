@@ -20,6 +20,7 @@ use Modules\Schedule\Exceptions\IjinException;
 use Modules\Schedule\Models\IjinRequest;
 use Modules\Schedule\Models\Schedule;
 use Modules\Security\Models\User;
+use Modules\Security\Services\NotificationService;
 
 class IjinService implements IjinServiceInterface
 {
@@ -28,6 +29,7 @@ class IjinService implements IjinServiceInterface
         protected ScheduleChangeNotificationRepositoryInterface $notificationRepository,
         protected ScheduleRepositoryInterface $scheduleRepository,
         protected ScheduleServiceInterface $scheduleService,
+        protected NotificationService $notifications,
     ) {}
 
     public function optionsForEmployee(int $employeeId, int $year, int $month): array
@@ -188,6 +190,7 @@ class IjinService implements IjinServiceInterface
             ]);
 
             $this->notifyDepartmentHeads($request);
+            $this->notifyRequesterApproved($request);
 
             return $request->fresh([
                 'employee',
@@ -262,5 +265,29 @@ class IjinService implements IjinServiceInterface
             ->all();
 
         $this->notificationRepository->createForUsers($request, $recipientIds);
+    }
+
+    protected function notifyRequesterApproved(IjinRequest $request): void
+    {
+        $userId = $request->employee?->user_id;
+        if (! $userId) {
+            return;
+        }
+
+        $this->notifications->notifyAfterCommit(
+            userId: $userId,
+            type: 'schedule_change_approved',
+            title: 'Izin/Tukar Jadwal Disetujui',
+            message: 'Permohonan izin/tukar jadwal Anda telah disetujui HRD.',
+            referenceType: 'ijin_request',
+            referenceId: $request->id,
+            data: [
+                'ijin_request_id' => $request->id,
+                'target_date' => $request->target_date?->format('Y-m-d'),
+                'replacement_date' => $request->replacement_date?->format('Y-m-d'),
+                'status' => 'approved',
+            ],
+            dedupeKey: 'schedule_change_approved:' . $request->id
+        );
     }
 }

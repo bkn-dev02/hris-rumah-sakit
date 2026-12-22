@@ -17,6 +17,7 @@ use Modules\Leave\Models\LeaveRequest;
 use Modules\Master\Models\Employee;
 use RuntimeException;
 use Modules\Leave\Models\LeaveRequestApproval;
+use Modules\Security\Services\NotificationService;
 
 class LeaveRequestService implements LeaveRequestServiceInterface
 {
@@ -25,6 +26,7 @@ class LeaveRequestService implements LeaveRequestServiceInterface
         protected LeaveTypeRepositoryInterface $leaveTypeRepository,
         protected ApprovalChainBuilder $approvalChainBuilder,
         protected LeaveAttendanceService $leaveAttendanceService,
+        protected NotificationService $notifications,
     ) {}
 
     public function getLeaveTypesWithQuota(Employee $employee): Collection
@@ -80,10 +82,13 @@ class LeaveRequestService implements LeaveRequestServiceInterface
             }
         }
 
+        $replacementEmployeeId = $this->resolveReplacementEmployeeId($employee, $data->replacementEmployeeId);
+
         $chain = $this->approvalChainBuilder->build($employee);
 
         return $this->leaveRequestRepository->createWithApprovalChain([
             'employee_id' => $employee->id,
+            'replacement_employee_id' => $replacementEmployeeId,
             'leave_type_id' => $leaveType->id,
             'start_date' => $data->startDate,
             'end_date' => $data->endDate,
@@ -102,6 +107,52 @@ class LeaveRequestService implements LeaveRequestServiceInterface
     public function findMyRequest(int $id, Employee $employee): ?LeaveRequest
     {
         return $this->leaveRequestRepository->findByEmployee($id, $employee->id);
+    }
+
+    /**
+     * Kandidat pegawai pengganti: aktif, bukan pemohon, satu departemen & level jabatan yang sama.
+     */
+    public function replacementCandidatesFor(Employee $employee): Collection
+    {
+        $placement = $employee->currentPlacement();
+
+        if (! $placement || ! $placement->position || ! $placement->department_id) {
+            return new Collection();
+        }
+
+        $departmentId = $placement->department_id;
+        $level = $placement->position->level;
+
+        return Employee::query()
+            ->active()
+            ->whereKeyNot($employee->id)
+            ->whereHas('placements', function ($q) use ($departmentId, $level) {
+                $q->active()
+                    ->where('department_id', $departmentId)
+                    ->whereHas('position', fn ($p) => $p->where('level', $level));
+            })
+            ->with('user')
+            ->orderByName()
+            ->get();
+    }
+
+    protected function resolveReplacementEmployeeId(Employee $employee, ?int $replacementEmployeeId): ?int
+    {
+        if (! $replacementEmployeeId) {
+            return null;
+        }
+
+        if ($replacementEmployeeId === $employee->id) {
+            throw new RuntimeException('Pegawai pengganti tidak boleh sama dengan pemohon.');
+        }
+
+        $allowed = $this->replacementCandidatesFor($employee)->pluck('id');
+
+        if (! $allowed->contains($replacementEmployeeId)) {
+            throw new RuntimeException('Pegawai pengganti harus berasal dari devisi dan level jabatan yang sama.');
+        }
+
+        return $replacementEmployeeId;
     }
 
     protected function calculateWorkingDays(string $startDate, string $endDate): int
@@ -163,14 +214,23 @@ class LeaveRequestService implements LeaveRequestServiceInterface
                 'note' => $note,
             ]);
 
+            $finalStatus = null;
             if (! $approve) {
                 $leaveRequest->update(['status' => 'rejected']);
+                $finalStatus = 'rejected';
             } elseif ($leaveRequest->approvals()->where('status', 'pending')->doesntExist()) {
                 $leaveRequest->update(['status' => 'approved']);
                 $this->leaveAttendanceService->applyForApprovedLeaveRequest($leaveRequest);
+                $finalStatus = 'approved';
             }
 
-            return $leaveRequest->fresh(['approvals.approver']);
+            $fresh = $leaveRequest->fresh(['approvals.approver', 'employee.user', 'leaveType']);
+
+            if ($finalStatus !== null) {
+                $this->notifyLeaveDecision($fresh, $finalStatus);
+            }
+
+            return $fresh;
         });
     }
 
@@ -292,5 +352,36 @@ class LeaveRequestService implements LeaveRequestServiceInterface
             ->value('id');
 
         session(['last_seen_leave_id' => $latestPendingId ?? session('last_seen_leave_id', 0)]);
+    }
+
+    protected function notifyLeaveDecision(LeaveRequest $leaveRequest, string $status): void
+    {
+        $userId = $leaveRequest->employee?->user_id;
+        if (! $userId) {
+            return;
+        }
+
+        $isApproved = $status === 'approved';
+        $type = $isApproved ? 'leave_approved' : 'leave_rejected';
+        $title = $isApproved ? 'Cuti Disetujui' : 'Cuti Ditolak';
+        $message = $isApproved
+            ? 'Pengajuan cuti Anda telah disetujui.'
+            : 'Pengajuan cuti Anda ditolak.';
+
+        $this->notifications->notifyAfterCommit(
+            userId: $userId,
+            type: $type,
+            title: $title,
+            message: $message,
+            referenceType: 'leave_request',
+            referenceId: $leaveRequest->id,
+            data: [
+                'leave_request_id' => $leaveRequest->id,
+                'status' => $status,
+                'start_date' => $leaveRequest->start_date?->format('Y-m-d'),
+                'end_date' => $leaveRequest->end_date?->format('Y-m-d'),
+            ],
+            dedupeKey: $type.':'.$leaveRequest->id
+        );
     }
 }

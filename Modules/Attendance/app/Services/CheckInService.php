@@ -10,11 +10,13 @@ use Modules\Attendance\Contracts\Services\CheckInServiceInterface;
 use Modules\Attendance\Models\CheckIn;
 use Modules\Master\Models\Employee;
 use Modules\Attendance\Models\Attendance;
+use Modules\Security\Services\NotificationService;
 
 
 class CheckInService implements CheckInServiceInterface
 {
-    public function __construct(protected CheckInRepositoryInterface $repository) {}
+    public function __construct(protected CheckInRepositoryInterface $repository,
+        protected NotificationService $notifications,) {}
 
     public function findById(int $id): CheckIn
     {
@@ -86,7 +88,10 @@ class CheckInService implements CheckInServiceInterface
             'emergency_decision_note' => $note,
         ]);
 
-        return $checkIn->fresh();
+        $fresh = $checkIn->fresh('employee.user');
+        $this->notifyEmergencyDecision($fresh, $approve ? 'approved' : 'rejected');
+
+        return $fresh;
     }
 
     public function pendingEmergencies(): Collection
@@ -146,5 +151,30 @@ class CheckInService implements CheckInServiceInterface
     public function getEmergencyHistory(?int $departmentId, ?string $status, int $perPage = 15)
     {
         return $this->repository->getEmergencyHistory($departmentId, $status, $perPage);
+    }
+
+    protected function notifyEmergencyDecision(CheckIn $checkIn, string $status): void
+    {
+        $userId = $checkIn->employee?->user_id;
+        if (! $userId) {
+            return;
+        }
+
+        $isApproved = $status === 'approved';
+        $this->notifications->notifyAfterCommit(
+            userId: $userId,
+            type: $isApproved ? 'emergency_attendance_approved' : 'emergency_attendance_rejected',
+            title: $isApproved ? 'Presensi Darurat Disetujui' : 'Presensi Darurat Ditolak',
+            message: $isApproved
+                ? 'Pengajuan presensi darurat Anda telah disetujui.'
+                : 'Pengajuan presensi darurat Anda ditolak.',
+            referenceType: 'check_in',
+            referenceId: $checkIn->id,
+            data: [
+                'check_in_id' => $checkIn->id,
+                'status' => $status,
+            ],
+            dedupeKey: ($isApproved ? 'emergency_attendance_approved:' : 'emergency_attendance_rejected:') . $checkIn->id
+        );
     }
 }

@@ -97,12 +97,17 @@ class ProfileController extends Controller
 
     public function updatePassword(Request $request)
     {
+        $isSuperAdmin = $request->user()->roles->contains('code', 'super-admin');
+
         $validated = $request->validate([
-            'password' => 'required|string|min:8|confirmed',
+            'current_password' => $isSuperAdmin
+                ? ['nullable']
+                : ['required', 'current_password'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
         ]);
 
         $request->user()->update([
-            'password' => Hash::make($validated['password']),
+            'password' => $validated['password'],
         ]);
 
         return response()->json([

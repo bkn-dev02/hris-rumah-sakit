@@ -178,7 +178,7 @@
     <div class="overflow-hidden rounded-2xl border border-[#dfeee1] bg-[#edf5ee] p-4 shadow-md">
 
         <div class="hidden lg:grid lg:grid-cols-12 lg:items-center rounded-xl bg-gradient-to-r from-[#173f34] to-[#2a684f] px-5 py-4 shadow-md">
-            <div class="col-span-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-white">
+            <div class="col-span-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-white">
                 <i class="fa-solid fa-user"></i>
                 <span>Karyawan</span>
             </div>
@@ -186,9 +186,13 @@
                 <i class="fa-solid fa-tag"></i>
                 <span>Jenis Cuti</span>
             </div>
-            <div class="col-span-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-white">
+            <div class="col-span-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-white">
                 <i class="fa-solid fa-calendar"></i>
                 <span>Tanggal</span>
+            </div>
+            <div class="col-span-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-white">
+                <i class="fa-solid fa-user-gear"></i>
+                <span>Pengganti</span>
             </div>
             <div class="col-span-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-white">
                 <i class="fa-solid fa-circle-check"></i>
@@ -205,10 +209,10 @@
             <div class="rounded-xl border border-[#dfeee1] bg-white p-4 shadow-sm transition duration-200 hover:border-[#dfeee1] hover:shadow-md">
                 <div class="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-center">
 
-                    <div class="lg:col-span-3">
+                    <div class="lg:col-span-2">
                         <p class="mb-1 text-xs font-medium uppercase tracking-wide text-slate-400 lg:hidden">Karyawan</p>
-                        <p class="font-semibold text-[#173f34]">{{ $leaveRequest->employee->name }}</p>
-                        <p class="text-xs text-slate-400">{{ $leaveRequest->employee->profession }}</p>
+                        <p class="font-semibold text-[#173f34]">{{ $leaveRequest->employee->name ?? 'Pegawai (nonaktif)' }}</p>
+                        <p class="text-xs text-slate-400">{{ $leaveRequest->employee->profession ?? '-' }}</p>
                     </div>
 
                     <div class="lg:col-span-2">
@@ -218,12 +222,22 @@
                         </span>
                     </div>
 
-                    <div class="lg:col-span-3">
+                    <div class="lg:col-span-2">
                         <p class="mb-1 text-xs font-medium uppercase tracking-wide text-slate-400 lg:hidden">Tanggal</p>
                         <p class="text-sm text-slate-700">
                             {{ $leaveRequest->start_date->format('d M Y') }} - {{ $leaveRequest->end_date->format('d M Y') }}
                         </p>
                         <p class="text-xs text-[#2a684f]">({{ $leaveRequest->total_days }} hari kerja)</p>
+                    </div>
+
+                    <div class="lg:col-span-2">
+                        <p class="mb-1 text-xs font-medium uppercase tracking-wide text-slate-400 lg:hidden">Pengganti</p>
+                        @if ($leaveRequest->replacementEmployee)
+                            <p class="text-sm font-semibold text-[#173f34]">{{ $leaveRequest->replacementEmployee->name }}</p>
+                            <p class="text-xs text-slate-400">{{ $leaveRequest->replacementEmployee->profession ?? '-' }}</p>
+                        @else
+                            <p class="text-sm text-slate-400">-</p>
+                        @endif
                     </div>
 
                     <div class="lg:col-span-2">

@@ -29,4 +29,6 @@ interface LeaveRequestServiceInterface
     public function hasUnseenPending(): bool;
 
     public function markPendingSeen(): void;
+
+    public function replacementCandidatesFor(Employee $employee): Collection;
 }

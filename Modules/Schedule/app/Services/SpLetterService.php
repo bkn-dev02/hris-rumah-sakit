@@ -16,12 +16,14 @@ use Modules\Schedule\Contracts\Services\SpLetterServiceInterface;
 use Modules\Schedule\Models\SpCandidate;
 use Modules\Schedule\Models\SpLetter;
 use Modules\Master\Models\Employee;
+use Modules\Security\Services\NotificationService;
 
 class SpLetterService implements SpLetterServiceInterface
 {
     public function __construct(
         protected SpLetterRepositoryInterface $spLetterRepository,
-        protected SpCandidateRepositoryInterface $spCandidateRepository
+        protected SpCandidateRepositoryInterface $spCandidateRepository,
+        protected NotificationService $notifications,
     ) {}
 
     public function issue(int $spCandidateId, UploadedFile $file, int $issuedByEmployeeId): SpLetter
@@ -127,7 +129,32 @@ class SpLetterService implements SpLetterServiceInterface
             'status' => 'resolved_issued',
         ]);
 
+        $this->notifySpIssued($letter);
+
         return $letter;
+    }
+
+    protected function notifySpIssued(SpLetter $letter): void
+    {
+        $employee = Employee::withTrashed()->find($letter->employee_id);
+        $userId = $employee?->user_id;
+        if (! $userId) {
+            return;
+        }
+
+        $this->notifications->notifyAfterCommit(
+            userId: $userId,
+            type: 'sp_issued',
+            title: 'Surat Peringatan Diterbitkan',
+            message: 'Anda menerima surat peringatan (SP ke-'.$letter->sp_number.'). Silakan cek detail SP Anda.',
+            referenceType: 'sp_letter',
+            referenceId: $letter->id,
+            data: [
+                'sp_number' => $letter->sp_number,
+                'issued_at' => $letter->issued_at?->toIso8601String(),
+            ],
+            dedupeKey: 'sp_issued:'.$letter->id
+        );
     }
 
     public function getHistoryForEmployee(int $employeeId): array

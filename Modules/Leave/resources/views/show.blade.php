@@ -123,6 +123,31 @@
                     </div>
                 </div>
 
+                {{-- Pegawai Pengganti --}}
+                <div class="px-6 py-4 sm:flex sm:items-center">
+                    <div class="sm:w-1/3">
+                        <p class="text-xs font-medium uppercase tracking-wide text-slate-400">
+                            Pegawai Pengganti
+                        </p>
+                    </div>
+
+                    <div class="mt-1 sm:mt-0 sm:w-2/3">
+                        @if ($leaveRequest->replacementEmployee)
+                            <p class="text-sm font-semibold text-[#173f34]">
+                                {{ $leaveRequest->replacementEmployee->name }}
+                            </p>
+                            <p class="mt-0.5 text-xs text-slate-500">
+                                {{ $leaveRequest->replacementEmployee->profession ?? '-' }}
+                                @if($leaveRequest->replacementEmployee->currentDepartment())
+                                    · {{ $leaveRequest->replacementEmployee->currentDepartment()?->name }}
+                                @endif
+                            </p>
+                        @else
+                            <p class="text-sm text-slate-500">-</p>
+                        @endif
+                    </div>
+                </div>
+
                 {{-- Status --}}
                 <div class="px-6 py-4 sm:flex sm:items-center">
                     <div class="sm:w-1/3">

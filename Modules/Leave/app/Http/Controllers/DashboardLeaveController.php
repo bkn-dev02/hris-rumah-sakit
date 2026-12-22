@@ -65,7 +65,7 @@ class DashboardLeaveController extends Controller
             ->count();
 
         $recentRequests = LeaveRequest::query()
-            ->with(['employee' => fn($q) => $q->withTrashed(), 'leaveType'])
+            ->with(['employee' => fn($q) => $q->withTrashed(), 'replacementEmployee' => fn($q) => $q->withTrashed(), 'leaveType'])
             ->when($scopedEmployeeIds !== null, fn($query) => $query->whereIn('employee_id', $scopedEmployeeIds))
             ->when($activeStatus !== 'all', fn($query) => $query->where('status', $activeStatus))
             ->orderByDesc('created_at')

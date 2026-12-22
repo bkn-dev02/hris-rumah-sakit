@@ -11,5 +11,6 @@ class LeaveRequestData
         public readonly string $endDate,
         public readonly string $reason,
         public readonly ?string $attachment = null,
+        public readonly ?int $replacementEmployeeId = null,
     ) {}
 }
